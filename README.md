@@ -20,6 +20,15 @@ Sie verbindet dein Spiel mit deinem IMG-Konto – Grundlage für Stempeluhr, Bau
 
 Weitere Befehle: `/img status`, `/img logout`, `/img api production|develop`.
 
+## Stempeluhr
+
+- `/img timer start` – einstempeln (nur auf opsucht.net oder dem Clan-Server). Es ist dieselbe Schicht wie die Stempelkarte auf clan-img.net.
+- `/img timer stop` – öffnet ein Fenster: kurz angeben, woran du gearbeitet hast, optional das Ticket wählen.
+- `/img timer` – zeigt, seit wann du eingestempelt bist.
+- Automatisch gestoppt wird nach **5 Minuten ohne Bau-Aktivität** (Blöcke setzen/abbauen), beim Verlassen des Servers und beim
+  Schließen des Spiels. Die Leerlaufzeit davor wird nicht bezahlt. Bricht die Verbindung ab, beendet der Server die Schicht nach
+  5 Minuten ohne Lebenszeichen selbst.
+
 Dein Minecraft-Passwort bzw. Microsoft-Token verlässt nie dein Spiel: Die Mod beweist den Besitz deines
 Accounts über Mojangs Session-Server (wie beim Betreten eines Servers).
 
@@ -39,7 +48,11 @@ Accounts über Mojangs Session-Server (wie beim Betreten eines Servers).
 - Website → Profil → **Verknüpfungen** → *Minecraft (Mod)*: einzelne Geräte abmelden oder ganz **entknüpfen**.
 - Beim Löschen deines IMG-Kontos werden alle Geräte, Tokens und Protokolleinträge der Mod mitgelöscht.
 
-Weitere Daten (Arbeitszeit, Bau-Fortschritt) erfasst die Mod erst mit den nächsten Versionen – dieser Abschnitt wird dann ergänzt.
+**Stempeluhr:** Beginn und Ende jeder Schicht, Server (opsucht.net oder Clan-Server), optional das Ticket und dein Grund beim
+Ausstempeln – genau wie bei der Stempelkarte im Web. Ob du baust, prüft die Mod nur **lokal** (Zeitpunkt der letzten Block-Aktion);
+an den Server geht davon nur, wie viele Sekunden Leerlauf beim automatischen Stopp abgezogen werden.
+
+Bau-Fortschritt (Blöcke pro Auftrag) erfasst die Mod erst mit einer der nächsten Versionen – dieser Abschnitt wird dann ergänzt.
 
 ## Entwicklung
 

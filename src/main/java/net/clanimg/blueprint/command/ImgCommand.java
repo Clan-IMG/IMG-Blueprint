@@ -7,6 +7,7 @@ import net.clanimg.blueprint.auth.AuthManager;
 import net.clanimg.blueprint.auth.CredentialStore;
 import net.clanimg.blueprint.config.ModConfig;
 import net.clanimg.blueprint.config.ModConfig.Environment;
+import net.clanimg.blueprint.timer.TimerManager;
 import net.clanimg.blueprint.util.Chat;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -24,6 +25,7 @@ public final class ImgCommand {
 	public static void register(
 		CommandDispatcher<FabricClientCommandSource> dispatcher,
 		AuthManager auth,
+		TimerManager timer,
 		ModConfig config,
 		Path configDir
 	) {
@@ -50,6 +52,19 @@ public final class ImgCommand {
 				status(auth, config);
 				return 1;
 			}))
+			.then(ClientCommandManager.literal("timer")
+				.executes(ctx -> {
+					timer.status();
+					return 1;
+				})
+				.then(ClientCommandManager.literal("start").executes(ctx -> {
+					timer.start();
+					return 1;
+				}))
+				.then(ClientCommandManager.literal("stop").executes(ctx -> {
+					timer.requestStop();
+					return 1;
+				})))
 			.then(ClientCommandManager.literal("api")
 				.executes(ctx -> {
 					showServer(auth, config);
@@ -57,10 +72,12 @@ public final class ImgCommand {
 				})
 				.then(ClientCommandManager.literal(Environment.PRODUCTION.id()).executes(ctx -> {
 					switchServer(auth, config, configDir, Environment.PRODUCTION);
+					timer.refresh();
 					return 1;
 				}))
 				.then(ClientCommandManager.literal(Environment.DEVELOP.id()).executes(ctx -> {
 					switchServer(auth, config, configDir, Environment.DEVELOP);
+					timer.refresh();
 					return 1;
 				}))));
 	}
@@ -71,7 +88,9 @@ public final class ImgCommand {
 				.append(" verbindest du die Mod mit deinem IMG-Konto."));
 			return;
 		}
-		Chat.info(Chat.suggest("/img status", "/img status").append(Chat.text(" · "))
+		Chat.info(Chat.suggest("/img timer start", "/img timer start").append(Chat.text(" · "))
+			.append(Chat.suggest("/img timer stop", "/img timer stop")).append(Chat.text(" · "))
+			.append(Chat.suggest("/img status", "/img status")).append(Chat.text(" · "))
 			.append(Chat.suggest("/img api", "/img api")).append(Chat.text(" · "))
 			.append(Chat.suggest("/img logout", "/img logout")));
 	}

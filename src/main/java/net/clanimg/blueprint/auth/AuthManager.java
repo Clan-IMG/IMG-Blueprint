@@ -50,6 +50,7 @@ public final class AuthManager {
 
 	private volatile Credentials credentials;
 	private CompletableFuture<Credentials> refreshing;
+	private final java.util.List<Runnable> loginListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
 
 	public AuthManager(ApiClient api, CredentialStore store) {
 		this.api = api;
@@ -67,6 +68,11 @@ public final class AuthManager {
 
 	public ApiClient api() {
 		return api;
+	}
+
+	/** Wird nach erfolgreichem {@code /img login} aufgerufen (z. B. Stempeluhr-Zustand laden). */
+	public void onLogin(Runnable listener) {
+		loginListeners.add(listener);
 	}
 
 	/**
@@ -186,6 +192,7 @@ public final class AuthManager {
 		credentials = creds;
 		store.save(creds);
 		loginRunning.set(false);
+		loginListeners.forEach(Runnable::run);
 		authorized("GET", "/mod/me", null)
 			.thenAccept(me -> Chat.info(Component.literal("Angemeldet als ")
 				.append(Chat.highlight(me.getAsJsonObject("user").get("displayName").getAsString()))
