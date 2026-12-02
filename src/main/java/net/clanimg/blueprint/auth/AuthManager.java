@@ -40,7 +40,7 @@ public final class AuthManager {
 	private static final String SITE_HOST = "clan-img.net";
 
 	private final ApiClient api;
-	private final CredentialStore store;
+	private volatile CredentialStore store;
 	private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
 		Thread t = new Thread(r, "IMG Blueprint Auth");
 		t.setDaemon(true);
@@ -50,11 +50,36 @@ public final class AuthManager {
 
 	private volatile Credentials credentials;
 	private CompletableFuture<Credentials> refreshing;
+	private final java.util.List<Runnable> loginListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
 
 	public AuthManager(ApiClient api, CredentialStore store) {
 		this.api = api;
 		this.store = store;
 		this.credentials = store.load().orElse(null);
+		// im Web getrennt/entknüpft? → spätestens nach 5 min lokal abmelden (bis Echtzeit-Events kommen)
+		scheduler.scheduleAtFixedRate(() -> {
+			if (credentials != null && Minecraft.getInstance().getConnection() != null) {
+				verify();
+			}
+		}, 5, 5, TimeUnit.MINUTES);
+	}
+
+	/**
+	 * Fragt den Server, ob die Anmeldung noch gilt. {@code false} = getrennt/abgelaufen (lokal schon abgemeldet).
+	 * Bei Netzwerkproblemen bleibt die Anmeldung bestehen ({@code true}).
+	 */
+	public CompletableFuture<Boolean> verify() {
+		if (credentials == null) {
+			return CompletableFuture.completedFuture(false);
+		}
+		return authorized("GET", "/mod/me", null)
+			.handle((ok, error) -> {
+				if (error == null) {
+					return true;
+				}
+				ApiException api = unwrap(error);
+				return api == null || !(api.status() == 401 || api.status() == 403) ? credentials != null : false;
+			});
 	}
 
 	public boolean isLoggedIn() {
@@ -67,6 +92,26 @@ public final class AuthManager {
 
 	public ApiClient api() {
 		return api;
+	}
+
+	/** Wird nach erfolgreichem {@code /img login} aufgerufen (z. B. Stempeluhr-Zustand laden). */
+	public void onLogin(Runnable listener) {
+		loginListeners.add(listener);
+	}
+
+	/**
+	 * Server-Umgebung wechseln: andere API-Adresse und deren eigene Anmeldedaten.
+	 * Während eines laufenden Logins nicht möglich.
+	 */
+	public synchronized boolean switchServer(String baseUrl, CredentialStore newStore) {
+		if (loginRunning.get()) {
+			return false;
+		}
+		api.useBaseUrl(baseUrl);
+		store = newStore;
+		refreshing = null;
+		credentials = newStore.load().orElse(null);
+		return true;
 	}
 
 	// ── Geräte-Login ────────────────────────────────────────────────────────
@@ -92,7 +137,7 @@ public final class AuthManager {
 			.thenAccept(start -> {
 				String code = start.get("userCode").getAsString();
 				Optional<URI> url = safeSiteUrl(start.get("verificationUrl").getAsString());
-				Chat.info(Component.literal("Code: ").append(Component.literal(code).withStyle(s -> s.withBold(true))));
+				Chat.info(Component.literal("Code: ").append(Chat.highlight(code)));
 				url.ifPresent(uri -> {
 					Chat.info(Component.literal("Im Browser bestätigen: ").append(Chat.link("clan-img.net öffnen", uri)));
 					mc.execute(() -> Util.getPlatform().openUri(uri));
@@ -171,9 +216,11 @@ public final class AuthManager {
 		credentials = creds;
 		store.save(creds);
 		loginRunning.set(false);
+		loginListeners.forEach(Runnable::run);
 		authorized("GET", "/mod/me", null)
-			.thenAccept(me -> Chat.success("Angemeldet als " + me.getAsJsonObject("user").get("displayName").getAsString()
-				+ " · " + me.getAsJsonArray("tickets").size() + " offene Tickets."))
+			.thenAccept(me -> Chat.info(Component.literal("Angemeldet als ")
+				.append(Chat.highlight(me.getAsJsonObject("user").get("displayName").getAsString()))
+				.append(" · " + me.getAsJsonArray("tickets").size() + " offene Tickets.")))
 			.exceptionally(error -> {
 				Chat.error(describe(error));
 				return null;
@@ -257,7 +304,7 @@ public final class AuthManager {
 		authorized("POST", "/mod/logout", new JsonObject())
 			.whenComplete((ok, error) -> {
 				forgetLocally();
-				Chat.success("Abgemeldet. Dieses Gerät ist vom IMG-Konto getrennt.");
+				Chat.info("Abgemeldet. Dieses Gerät ist vom IMG-Konto getrennt.");
 			});
 	}
 
