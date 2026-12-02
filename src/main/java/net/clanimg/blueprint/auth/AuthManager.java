@@ -92,7 +92,7 @@ public final class AuthManager {
 			.thenAccept(start -> {
 				String code = start.get("userCode").getAsString();
 				Optional<URI> url = safeSiteUrl(start.get("verificationUrl").getAsString());
-				Chat.info(Component.literal("Code: ").append(Component.literal(code).withStyle(s -> s.withBold(true))));
+				Chat.info(Component.literal("Code: ").append(Chat.highlight(code)));
 				url.ifPresent(uri -> {
 					Chat.info(Component.literal("Im Browser bestätigen: ").append(Chat.link("clan-img.net öffnen", uri)));
 					mc.execute(() -> Util.getPlatform().openUri(uri));
@@ -172,8 +172,9 @@ public final class AuthManager {
 		store.save(creds);
 		loginRunning.set(false);
 		authorized("GET", "/mod/me", null)
-			.thenAccept(me -> Chat.success("Angemeldet als " + me.getAsJsonObject("user").get("displayName").getAsString()
-				+ " · " + me.getAsJsonArray("tickets").size() + " offene Tickets."))
+			.thenAccept(me -> Chat.info(Component.literal("Angemeldet als ")
+				.append(Chat.highlight(me.getAsJsonObject("user").get("displayName").getAsString()))
+				.append(" · " + me.getAsJsonArray("tickets").size() + " offene Tickets.")))
 			.exceptionally(error -> {
 				Chat.error(describe(error));
 				return null;
@@ -257,7 +258,7 @@ public final class AuthManager {
 		authorized("POST", "/mod/logout", new JsonObject())
 			.whenComplete((ok, error) -> {
 				forgetLocally();
-				Chat.success("Abgemeldet. Dieses Gerät ist vom IMG-Konto getrennt.");
+				Chat.info("Abgemeldet. Dieses Gerät ist vom IMG-Konto getrennt.");
 			});
 	}
 

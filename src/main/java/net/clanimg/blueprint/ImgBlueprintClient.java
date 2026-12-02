@@ -24,15 +24,20 @@ public final class ImgBlueprintClient implements ClientModInitializer {
 	public static final Logger LOG = LoggerFactory.getLogger("IMG Blueprint");
 
 	private static AuthManager auth;
+	private static String version = "dev";
 	private static boolean loginHintShown;
 
 	public static AuthManager auth() {
 		return auth;
 	}
 
+	public static String version() {
+		return version;
+	}
+
 	@Override
 	public void onInitializeClient() {
-		String version = FabricLoader.getInstance().getModContainer(MOD_ID)
+		version = FabricLoader.getInstance().getModContainer(MOD_ID)
 			.map(c -> c.getMetadata().getVersion().getFriendlyString())
 			.orElse("dev");
 		var configDir = FabricLoader.getInstance().getConfigDir();
