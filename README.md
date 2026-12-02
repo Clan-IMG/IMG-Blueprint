@@ -1,9 +1,56 @@
 # IMG Blueprint
 
-## Setup
+Client-Mod für das Team von **Clan IMG** auf `opsucht.net` (Minecraft **1.21.11**, Fabric).
+Sie verbindet dein Spiel mit deinem IMG-Konto – Grundlage für Stempeluhr, Bau-Tracking, HUD und Ticket-Chat.
 
-For setup instructions, please see the [Fabric Documentation page](https://docs.fabricmc.net/develop/getting-started/creating-a-project#setting-up) related to the IDE that you are using.
+> Die Mod funktioniert nur mit einem **Team-Account** von clan-img.net. Ohne Anmeldung macht sie nichts außer `/img login` anzubieten.
 
-## License
+## Installation
 
-This template is available under the CC0 license. Feel free to learn from it and incorporate it in your own projects.
+1. Einen Launcher mit Fabric-Unterstützung nutzen (z. B. Prism Launcher, Modrinth App, MultiMC oder den offiziellen Fabric-Installer).
+2. Ein Profil mit **Minecraft 1.21.11** und **Fabric Loader ≥ 0.20.1** anlegen.
+3. **Fabric API** für 1.21.11 und `img_blueprint-<version>.jar` in den `mods`-Ordner legen.
+4. Spiel starten.
+
+## Anmelden
+
+1. Ingame `/img login` eingeben.
+2. Die Mod öffnet `clan-img.net/link/minecraft` im Browser und zeigt einen Code im Chat (z. B. `K7Q-2MF`).
+3. Auf der Website prüfen, ob der Code übereinstimmt, und **Autorisieren** klicken.
+
+Weitere Befehle: `/img status`, `/img logout`.
+
+Dein Minecraft-Passwort bzw. Microsoft-Token verlässt nie dein Spiel: Die Mod beweist den Besitz deines
+Accounts über Mojangs Session-Server (wie beim Betreten eines Servers).
+
+## Datenschutz
+
+**Was beim Anmelden gespeichert wird (auf clan-img.net):**
+- Minecraft-UUID und -Name (von Mojang bestätigt) an deinem IMG-Konto,
+- ein Gerät pro Anmeldung: Name (Betriebssystem, z. B. „Minecraft · Windows 11“), Zeitpunkt der Anmeldung, zuletzt aktiv, letzte IP-Adresse,
+- ein Sicherheitsprotokoll (Anmelden, Token-Erneuerung, Abmelden, Sperren) mit Zeitpunkt und IP-Adresse,
+- Tokens nur als Prüfsumme (SHA-256) – niemand bei Clan IMG kann sie lesen.
+
+**Auf deinem Rechner:** `config/img_blueprint/credentials.json` enthält dein persönliches Token
+(auf Linux/macOS nur für deinen Benutzer lesbar). Gib die Datei nie weiter.
+
+**Löschen / Entknüpfen:**
+- `/img logout` meldet dieses Gerät ab.
+- Website → Profil → **Verknüpfungen** → *Minecraft (Mod)*: einzelne Geräte abmelden oder ganz **entknüpfen**.
+- Beim Löschen deines IMG-Kontos werden alle Geräte, Tokens und Protokolleinträge der Mod mitgelöscht.
+
+Weitere Daten (Arbeitszeit, Bau-Fortschritt) erfasst die Mod erst mit den nächsten Versionen – dieser Abschnitt wird dann ergänzt.
+
+## Entwicklung
+
+```bash
+# Gradle/Loom laufen auf JDK 25, der Mod-Code wird für Java 21 kompiliert
+JAVA_HOME=/pfad/zu/jdk-25 ./gradlew build        # Jar unter build/libs/
+./gradlew runClient                               # Testclient
+```
+
+Lokale API statt `api.clan-img.net`: JVM-Argument `-Dimg_blueprint.api=http://localhost:8000` (HTTP nur für localhost).
+
+## Lizenz
+
+[MIT](LICENSE)

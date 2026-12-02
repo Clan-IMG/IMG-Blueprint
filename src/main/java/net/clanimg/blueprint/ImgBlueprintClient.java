@@ -1,0 +1,66 @@
+package net.clanimg.blueprint;
+
+import java.util.Locale;
+import java.util.Map;
+import net.clanimg.blueprint.api.ApiClient;
+import net.clanimg.blueprint.auth.AuthManager;
+import net.clanimg.blueprint.auth.CredentialStore;
+import net.clanimg.blueprint.command.ImgCommand;
+import net.clanimg.blueprint.util.Chat;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.network.chat.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** Einstiegspunkt der Client-Mod „IMG Blueprint“. */
+public final class ImgBlueprintClient implements ClientModInitializer {
+	public static final String MOD_ID = "img_blueprint";
+	public static final Logger LOG = LoggerFactory.getLogger("IMG Blueprint");
+
+	private static AuthManager auth;
+	private static boolean loginHintShown;
+
+	public static AuthManager auth() {
+		return auth;
+	}
+
+	@Override
+	public void onInitializeClient() {
+		String version = FabricLoader.getInstance().getModContainer(MOD_ID)
+			.map(c -> c.getMetadata().getVersion().getFriendlyString())
+			.orElse("dev");
+		auth = new AuthManager(new ApiClient(version), new CredentialStore(FabricLoader.getInstance().getConfigDir()));
+
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> ImgCommand.register(dispatcher, auth));
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> offerLoginOnOpsucht(client));
+
+		LOG.info("IMG Blueprint {} geladen ({})", version, auth.isLoggedIn() ? "angemeldet" : "nicht angemeldet");
+	}
+
+	/** Auf opsucht.net einmal pro Sitzung {@code /img login} anbieten – nur wenn der Name im Team ist (§3.1). */
+	private static void offerLoginOnOpsucht(Minecraft client) {
+		if (auth.isLoggedIn() || loginHintShown) {
+			return;
+		}
+		ServerData server = client.getCurrentServer();
+		String address = server == null || server.ip == null ? "" : server.ip.toLowerCase(Locale.ROOT);
+		if (!address.contains("opsucht.net")) {
+			return;
+		}
+		loginHintShown = true;
+		String name = client.getUser().getName();
+		auth.api().send("GET", "/mod/public/team/" + ApiClient.pathSegment(name), null, Map.of())
+			.thenAccept(result -> {
+				if (result.has("member") && result.get("member").getAsBoolean()) {
+					Chat.info(Component.literal("IMG Blueprint ist noch nicht verbunden: ")
+						.append(Chat.suggest("/img login", "/img login")));
+				}
+			})
+			.exceptionally(error -> null); // reiner Hinweis – Fehler still ignorieren
+	}
+}

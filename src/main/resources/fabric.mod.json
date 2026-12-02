@@ -3,39 +3,30 @@
 	"id": "img_blueprint",
 	"version": "${version}",
 	"name": "IMG Blueprint",
-	"description": "This is an example description! Tell everyone what your mod is about!",
+	"description": "Bau-Tracking, Stempeluhr und HUD für das Team von Clan IMG auf opsucht.net.",
 	"authors": [
-		"Me!"
+		"Clan IMG"
 	],
 	"contact": {
-		"homepage": "https://fabricmc.net/",
-		"sources": "https://github.com/FabricMC/fabric-example-mod"
+		"homepage": "https://clan-img.net",
+		"sources": "https://github.com/Clan-IMG/IMG-Blueprint",
+		"issues": "https://github.com/Clan-IMG/IMG-Blueprint/issues"
 	},
-	"license": "All-Rights-Reserved",
+	"license": "MIT",
 	"icon": "assets/img_blueprint/icon.png",
-	"environment": "*",
+	"environment": "client",
 	"entrypoints": {
-		"main": [
-			"com.example.img_blueprint.IMGBlueprint"
-		],
 		"client": [
-			"com.example.img_blueprint.client.IMGBlueprintClient"
-		],
-		"fabric-datagen": [
-			"com.example.img_blueprint.client.IMGBlueprintDataGenerator"
+			"net.clanimg.blueprint.ImgBlueprintClient"
 		]
 	},
-	"mixins": [
-		"img_blueprint.mixins.json",
-		{
-			"config": "img_blueprint.client.mixins.json",
-			"environment": "client"
-		}
-	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
-		"minecraft": "~26.3",
-		"java": ">=25",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
 		"fabric-api": "*"
+	},
+	"suggests": {
+		"litematica": "*"
 	}
 }
