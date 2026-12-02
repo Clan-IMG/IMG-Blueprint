@@ -1,0 +1,32 @@
+{
+	"schemaVersion": 1,
+	"id": "img_blueprint",
+	"version": "0.1.0",
+	"name": "IMG Blueprint",
+	"description": "Bau-Tracking, Stempeluhr und HUD für das Team von Clan IMG auf opsucht.net.",
+	"authors": [
+		"Clan IMG"
+	],
+	"contact": {
+		"homepage": "https://clan-img.net",
+		"sources": "https://github.com/Clan-IMG/IMG-Blueprint",
+		"issues": "https://github.com/Clan-IMG/IMG-Blueprint/issues"
+	},
+	"license": "MIT",
+	"icon": "assets/img_blueprint/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"net.clanimg.blueprint.ImgBlueprintClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	},
+	"suggests": {
+		"litematica": "*"
+	}
+}
