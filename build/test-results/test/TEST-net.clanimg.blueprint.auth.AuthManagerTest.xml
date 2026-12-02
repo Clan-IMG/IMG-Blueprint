@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="net.clanimg.blueprint.auth.AuthManagerTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-02T13:09:58.833Z" hostname="s1debian13" time="0.018">
+<testsuite name="net.clanimg.blueprint.auth.AuthManagerTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-02T13:17:53.721Z" hostname="s1debian13" time="0.008">
   <properties/>
-  <testcase name="credentialsNeverPrintTokens()" classname="net.clanimg.blueprint.auth.AuthManagerTest" time="0.007"/>
-  <testcase name="opensOnlyHttpsLinksOnClanImg()" classname="net.clanimg.blueprint.auth.AuthManagerTest" time="0.006"/>
+  <testcase name="credentialsNeverPrintTokens()" classname="net.clanimg.blueprint.auth.AuthManagerTest" time="0.003"/>
+  <testcase name="opensOnlyHttpsLinksOnClanImg()" classname="net.clanimg.blueprint.auth.AuthManagerTest" time="0.003"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

@@ -43,10 +43,12 @@ Weitere Daten (Arbeitszeit, Bau-Fortschritt) erfasst die Mod erst mit den nächs
 
 ## Entwicklung
 
+Voraussetzung: ein installiertes **JDK 25** (Gradle/Loom laufen darauf, der Mod-Code wird trotzdem für Java 21 kompiliert).
+Gradle findet es über `gradle/gradle-daemon-jvm.properties` selbst – `JAVA_HOME` muss nicht umgestellt werden.
+
 ```bash
-# Gradle/Loom laufen auf JDK 25, der Mod-Code wird für Java 21 kompiliert
-JAVA_HOME=/pfad/zu/jdk-25 ./gradlew build        # Jar unter build/libs/
-./gradlew runClient                               # Testclient
+./gradlew build        # Jar unter build/libs/
+./gradlew runClient    # Testclient
 ```
 
 Andere API statt `api.clan-img.net` (z. B. Dev-Server): in `config/img_blueprint/config.json` (wird beim ersten Start angelegt)
