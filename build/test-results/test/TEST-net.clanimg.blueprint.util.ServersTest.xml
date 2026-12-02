@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="net.clanimg.blueprint.util.ServersTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-02T20:28:09.985Z" hostname="s1debian13" time="0.001">
+  <properties/>
+  <testcase name="recognisesOpsuchtAndClanServers()" classname="net.clanimg.blueprint.util.ServersTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
