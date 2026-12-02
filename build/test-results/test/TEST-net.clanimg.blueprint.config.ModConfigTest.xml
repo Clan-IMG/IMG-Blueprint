@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="net.clanimg.blueprint.config.ModConfigTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-02T19:58:27.442Z" hostname="s1debian13" time="0.072">
+  <properties/>
+  <testcase name="legacyApiBaseUrlAndBomAreUnderstood()" classname="net.clanimg.blueprint.config.ModConfigTest" time="0.055"/>
+  <testcase name="switchingIsSaved()" classname="net.clanimg.blueprint.config.ModConfigTest" time="0.005"/>
+  <testcase name="parseEnvironment()" classname="net.clanimg.blueprint.config.ModConfigTest" time="0.001"/>
+  <testcase name="defaultsToProductionAndWritesFile()" classname="net.clanimg.blueprint.config.ModConfigTest" time="0.002"/>
+  <testcase name="brokenFileFallsBackToProduction()" classname="net.clanimg.blueprint.config.ModConfigTest" time="0.004"/>
+  <system-out><![CDATA[[20:58:27] [Test worker/INFO]: Einstellungen: /tmp/junit-11582177372358263235/img_blueprint/config.json
+[20:58:27] [Test worker/INFO]: Einstellungen: /tmp/junit-12756552507391128520/img_blueprint/config.json
+[20:58:27] [Test worker/INFO]: Einstellungen: /tmp/junit-12756552507391128520/img_blueprint/config.json
+[20:58:27] [Test worker/INFO]: Einstellungen: /tmp/junit-16931764900008864536/img_blueprint/config.json
+[20:58:27] [Test worker/WARN]: /tmp/junit-1387896808872368292/img_blueprint/config.json ist ungültig (java.io.EOFException: End of input at line 1 column 9 path $.kaputt) – Standardwerte werden verwendet
+[20:58:27] [Test worker/INFO]: Einstellungen: /tmp/junit-1387896808872368292/img_blueprint/config.json
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
