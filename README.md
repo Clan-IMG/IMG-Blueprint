@@ -24,6 +24,8 @@ Weitere Befehle: `/img status`, `/img logout`, `/img api production|develop`.
 
 - `/img timer start` – einstempeln (nur auf opsucht.net oder dem Clan-Server). Es ist dieselbe Schicht wie die Stempelkarte auf clan-img.net.
 - `/img timer stop` – öffnet ein Fenster: kurz angeben, woran du gearbeitet hast, optional das Ticket wählen.
+- `/img timer auto` – Standard: stempelt auf opsucht.net automatisch ein, sobald du an deinem Auftragsplot baust, und stoppt nach
+  5 Minuten ohne Aktivität oder ohne Anwesenheit am Auftragsplot. `stop` schaltet bis zum nächsten Betreten des Servers aus.
 - `/img timer` – zeigt, seit wann du eingestempelt bist.
 - Automatisch gestoppt wird nach **5 Minuten ohne Bau-Aktivität** (Blöcke setzen/abbauen), beim Verlassen des Servers und beim
   Schließen des Spiels. Die Leerlaufzeit davor wird nicht bezahlt. Bricht die Verbindung ab, beendet der Server die Schicht nach
@@ -52,7 +54,13 @@ Accounts über Mojangs Session-Server (wie beim Betreten eines Servers).
 Ausstempeln – genau wie bei der Stempelkarte im Web. Ob du baust, prüft die Mod nur **lokal** (Zeitpunkt der letzten Block-Aktion);
 an den Server geht davon nur, wie viele Sekunden Leerlauf beim automatischen Stopp abgezogen werden.
 
-Bau-Fortschritt (Blöcke pro Auftrag) erfasst die Mod erst mit einer der nächsten Versionen – dieser Abschnitt wird dann ergänzt.
+**Block-Tracking (nur opsucht.net, nur bei laufender Stempeluhr, nur auf dem Plot deines Tickets):** für jeden Block, den
+**du** setzt oder abbaust und den der Server bestätigt: Aktion, Block mit Zustand (z. B. `minecraft:oak_stairs[facing=north,…]`),
+Koordinaten, Welt, Zeitpunkt und Ticket. Daraus entstehen Fortschritt und 3D-Vorschau des Auftrags. Andere Spieler, Chat,
+Bewegungen und alles außerhalb des Auftragsplots werden **nicht** erfasst. Um den Plot zu erkennen, führt die Mod beim ersten
+Block auf einem unbekannten Plot einmal `/plot info` aus (höchstens alle 10 s); die Antwort wird aus deinem Chat gefiltert.
+Bricht die Verbindung ab, liegen die noch nicht gesendeten Ereignisse kurz in `config/img_blueprint/block-queue-*.json`.
+Beim Löschen deines IMG-Kontos bleiben die Bau-Daten am Ticket, aber ohne Bezug zu dir.
 
 ## Entwicklung
 

@@ -1,7 +1,7 @@
 {
 	"schemaVersion": 1,
 	"id": "img_blueprint",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"name": "IMG Blueprint",
 	"description": "Bau-Tracking, Stempeluhr und HUD für das Team von Clan IMG auf opsucht.net.",
 	"authors": [
@@ -20,6 +20,9 @@
 			"net.clanimg.blueprint.ImgBlueprintClient"
 		]
 	},
+	"mixins": [
+		"img_blueprint.mixins.json"
+	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~1.21.11",

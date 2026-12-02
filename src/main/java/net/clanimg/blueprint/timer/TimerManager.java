@@ -27,6 +27,9 @@ import net.minecraft.network.chat.Component;
  * Stempeluhr der Mod (Prompt §5) – steuert dieselbe Session wie die Stempelkarte im Web.
  *
  * <ul>
+ *   <li>Modi (§5.1): {@code auto} (Standard, nur opsucht.net) startet beim ersten Block am Auftragsplot und
+ *       stoppt nach 5 min ohne Aktivität oder ohne Anwesenheit am Auftragsplot; {@code start} läuft immer
+ *       (z. B. Vorbau), Inaktivität stoppt trotzdem; {@code stop} = aus bis zum nächsten Betreten.</li>
  *   <li>{@code /img timer start|stop}; Ausstempeln mit Pflicht-Grund und optional Ticket.</li>
  *   <li>Heartbeat alle 60 s – bleibt er 5 min aus, schließt der Server selbst.</li>
  *   <li>Auto-Stopp nach 5 min ohne Bau-Aktivität (Blöcke setzen/abbauen) und beim Verlassen des Servers;
@@ -44,6 +47,13 @@ public final class TimerManager {
 		return t;
 	});
 	private final AtomicBoolean busy = new AtomicBoolean(false);
+
+	/** Modus nach §5.1. */
+	public enum Mode { AUTO, MANUAL, OFF }
+
+	private volatile Mode mode = Mode.AUTO;
+	private volatile long lastOnOrderPlotMillis = System.currentTimeMillis();
+	private volatile long autoStartBlockedUntil;
 
 	private volatile boolean running;
 	private volatile long sessionId;
@@ -68,6 +78,65 @@ public final class TimerManager {
 	/** Bau-Aktivität (Block gesetzt/abgebaut) – hält den Timer am Laufen. */
 	public void onActivity() {
 		lastActivityMillis = System.currentTimeMillis();
+	}
+
+	public Mode mode() {
+		return mode;
+	}
+
+	/** Spieler steht auf dem Auftragsplot (alle 1 s vom BlockTracker). */
+	public void onOrderPlotPresence() {
+		lastOnOrderPlotMillis = System.currentTimeMillis();
+	}
+
+	/** Bestätigter Block am Auftragsplot. */
+	public void onOrderPlotActivity() {
+		onActivity();
+		onOrderPlotPresence();
+	}
+
+	/** Server betreten: nach „stop“ wieder automatisch (§5.1). */
+	public void onJoin() {
+		if (mode == Mode.OFF) {
+			mode = Mode.AUTO;
+		}
+	}
+
+	/** {@code /img timer auto}. */
+	public void setAuto() {
+		mode = Mode.AUTO;
+		Chat.info(Component.literal("Stempeluhr auf ").append(Chat.highlight("auto"))
+			.append(" – startet beim ersten Block an deinem Auftragsplot (nur opsucht.net)."));
+	}
+
+	/**
+	 * Modus „auto“: beim ersten bestätigten Block am Auftragsplot einstempeln (mit Ticket).
+	 * @return true, wenn die Schicht läuft oder gerade startet – dann darf getrackt werden
+	 */
+	public boolean autoStart(String orderId) {
+		if (running) {
+			return true;
+		}
+		if (mode != Mode.AUTO || !Servers.OPSUCHT.equals(Servers.current())
+			|| System.currentTimeMillis() < autoStartBlockedUntil || !busy.compareAndSet(false, true)) {
+			return busy.get(); // Start läuft bereits → Ereignisse dürfen in die Warteschlange
+		}
+		onOrderPlotActivity();
+		JsonObject body = new JsonObject();
+		body.addProperty("eventId", UUID.randomUUID().toString());
+		body.addProperty("server", Servers.OPSUCHT);
+		body.addProperty("orderId", orderId);
+		auth.authorized("POST", "/mod/time/start", body)
+			.thenAccept(state -> {
+				apply(state);
+				Chat.info(Component.literal("Automatisch eingestempelt · Ticket ").append(Chat.highlight(orderId)).append("."));
+			})
+			.exceptionally(error -> {
+				autoStartBlockedUntil = System.currentTimeMillis() + 60_000; // nicht bei jedem Block erneut versuchen
+				return report(error);
+			})
+			.whenComplete((ok, error) -> busy.set(false));
+		return true;
 	}
 
 	private boolean ownedByMod() {
@@ -141,6 +210,7 @@ public final class TimerManager {
 		if (!busy.compareAndSet(false, true)) {
 			return;
 		}
+		mode = Mode.MANUAL;
 		JsonObject body = new JsonObject();
 		body.addProperty("eventId", UUID.randomUUID().toString());
 		body.addProperty("server", server);
@@ -171,8 +241,9 @@ public final class TimerManager {
 		}).exceptionally(this::report);
 	}
 
-	/** Aus dem Stopp-Fenster. */
+	/** Aus dem Stopp-Fenster. „stop“ = aus bis zum nächsten Betreten des Servers (§5.1). */
 	void stop(String reason, String ticket) {
+		mode = Mode.OFF;
 		JsonObject body = new JsonObject();
 		body.addProperty("eventId", UUID.randomUUID().toString());
 		body.addProperty("reason", reason);
@@ -238,8 +309,10 @@ public final class TimerManager {
 		if (!ownedByMod()) {
 			return;
 		}
-		long idleMillis = System.currentTimeMillis() - lastActivityMillis;
-		if (idleMillis >= idleStopSeconds * 1000L) {
+		long now = System.currentTimeMillis();
+		long idleMillis = now - lastActivityMillis;
+		boolean awayFromPlot = mode == Mode.AUTO && now - lastOnOrderPlotMillis >= idleStopSeconds * 1000L;
+		if (idleMillis >= idleStopSeconds * 1000L || awayFromPlot) {
 			autoStop("idle");
 		}
 	}
@@ -302,7 +375,8 @@ public final class TimerManager {
 		}
 		refresh().thenRun(() -> {
 			if (!running) {
-				Chat.info(Component.literal("Nicht eingestempelt. ").append(Chat.suggest("/img timer start", "/img timer start")));
+				Chat.info(Component.literal("Nicht eingestempelt · Modus ").append(Chat.highlight(mode.name().toLowerCase()))
+					.append(". ").append(Chat.suggest("/img timer start", "/img timer start")));
 				return;
 			}
 			Component line = Component.literal("Eingestempelt seit ").append(Chat.highlight(since()))

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="net.clanimg.blueprint.timer.TimerManagerTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-02T20:28:09.974Z" hostname="s1debian13" time="0.007">
+<testsuite name="net.clanimg.blueprint.timer.TimerManagerTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-02T20:53:18.921Z" hostname="s1debian13" time="0.005">
   <properties/>
-  <testcase name="formatsDurations()" classname="net.clanimg.blueprint.timer.TimerManagerTest" time="0.007"/>
+  <testcase name="formatsDurations()" classname="net.clanimg.blueprint.timer.TimerManagerTest" time="0.005"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

@@ -57,6 +57,10 @@ public final class ImgCommand {
 					timer.status();
 					return 1;
 				})
+				.then(ClientCommandManager.literal("auto").executes(ctx -> {
+					timer.setAuto();
+					return 1;
+				}))
 				.then(ClientCommandManager.literal("start").executes(ctx -> {
 					timer.start();
 					return 1;
