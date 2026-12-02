@@ -13,12 +13,13 @@ import java.time.Duration;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import org.slf4j.LoggerFactory;
 
 /**
  * Schlanker HTTP-Client für {@code https://api.clan-img.net/mod/*}.
  *
- * <p>Die Mod enthält keine Secrets. Nur HTTPS – Ausnahme: {@code localhost} für die Entwicklung
- * (System-Property {@code -Dimg_blueprint.api=http://localhost:8000}).
+ * <p>Die Mod enthält keine Secrets. Nur HTTPS – Ausnahme: {@code localhost} für die Entwicklung.
+ * Adresse: JVM-Argument {@code -Dimg_blueprint.api=…} vor {@code apiBaseUrl} in {@code config.json}.
  */
 public final class ApiClient {
 	public static final String DEFAULT_BASE_URL = "https://api.clan-img.net";
@@ -32,9 +33,21 @@ public final class ApiClient {
 	private final URI baseUrl;
 	private final String userAgent;
 
-	public ApiClient(String modVersion) {
-		this.baseUrl = resolveBaseUrl(System.getProperty("img_blueprint.api", DEFAULT_BASE_URL));
+	public ApiClient(String modVersion, String configuredBaseUrl) {
+		String raw = System.getProperty("img_blueprint.api", configuredBaseUrl == null ? DEFAULT_BASE_URL : configuredBaseUrl);
+		URI resolved;
+		try {
+			resolved = resolveBaseUrl(raw.trim());
+		} catch (IllegalArgumentException e) {
+			LoggerFactory.getLogger("IMG Blueprint").warn("Ungültige API-Adresse „{}“ – nutze {}", raw, DEFAULT_BASE_URL);
+			resolved = resolveBaseUrl(DEFAULT_BASE_URL);
+		}
+		this.baseUrl = resolved;
 		this.userAgent = "IMG-Blueprint/" + modVersion;
+	}
+
+	public URI baseUrl() {
+		return baseUrl;
 	}
 
 	static URI resolveBaseUrl(String raw) {
@@ -93,6 +106,11 @@ public final class ApiClient {
 			if (d.has("message")) message = d.get("message").getAsString();
 		} else if (detail != null && detail.isJsonPrimitive()) {
 			message = detail.getAsString();
+			if (status == 401 && "Invalid or missing token".equals(message)) {
+				// Antwort des allgemeinen API-Schlüssel-Checks: dieser Server hat den /mod-Bereich noch nicht
+				code = "api_without_mod";
+				message = "Dieser IMG-Server unterstützt die Mod noch nicht (Update der API steht aus).";
+			}
 		}
 		if (status == 429) {
 			code = "rate_limited";

@@ -49,7 +49,9 @@ JAVA_HOME=/pfad/zu/jdk-25 ./gradlew build        # Jar unter build/libs/
 ./gradlew runClient                               # Testclient
 ```
 
-Lokale API statt `api.clan-img.net`: JVM-Argument `-Dimg_blueprint.api=http://localhost:8000` (HTTP nur für localhost).
+Andere API statt `api.clan-img.net` (z. B. Dev-Server): in `config/img_blueprint/config.json` (wird beim ersten Start angelegt)
+`"apiBaseUrl": "https://…"` eintragen – oder als JVM-Argument `-Dimg_blueprint.api=…` (hat Vorrang). Nur HTTPS, HTTP nur für `localhost`.
+`/img status` zeigt, mit welchem Server die Mod gerade spricht.
 
 ## Lizenz
 

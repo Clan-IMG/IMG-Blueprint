@@ -15,6 +15,12 @@ class ApiClientTest {
 	}
 
 	@Test
+	void invalidConfiguredUrlFallsBackToLiveApi() {
+		assertEquals(ApiClient.DEFAULT_BASE_URL, new ApiClient("test", "http://unsicher.example").baseUrl().toString());
+		assertEquals("https://dev.example", new ApiClient("test", "https://dev.example/").baseUrl().toString());
+	}
+
+	@Test
 	void pathSegmentEncodes() {
 		assertEquals("Notch", ApiClient.pathSegment("Notch"));
 		assertEquals("a%20b%2Fc", ApiClient.pathSegment("a b/c"));

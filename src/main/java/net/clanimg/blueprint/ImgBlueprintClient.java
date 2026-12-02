@@ -6,6 +6,7 @@ import net.clanimg.blueprint.api.ApiClient;
 import net.clanimg.blueprint.auth.AuthManager;
 import net.clanimg.blueprint.auth.CredentialStore;
 import net.clanimg.blueprint.command.ImgCommand;
+import net.clanimg.blueprint.config.ModConfig;
 import net.clanimg.blueprint.util.Chat;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -34,12 +35,16 @@ public final class ImgBlueprintClient implements ClientModInitializer {
 		String version = FabricLoader.getInstance().getModContainer(MOD_ID)
 			.map(c -> c.getMetadata().getVersion().getFriendlyString())
 			.orElse("dev");
-		auth = new AuthManager(new ApiClient(version), new CredentialStore(FabricLoader.getInstance().getConfigDir()));
+		var configDir = FabricLoader.getInstance().getConfigDir();
+		ModConfig config = ModConfig.load(configDir);
+		ApiClient api = new ApiClient(version, config.apiBaseUrl);
+		auth = new AuthManager(api, new CredentialStore(configDir));
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> ImgCommand.register(dispatcher, auth));
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> offerLoginOnOpsucht(client));
 
-		LOG.info("IMG Blueprint {} geladen ({})", version, auth.isLoggedIn() ? "angemeldet" : "nicht angemeldet");
+		LOG.info("IMG Blueprint {} geladen · API {} · {}", version, api.baseUrl(),
+			auth.isLoggedIn() ? "angemeldet" : "nicht angemeldet");
 	}
 
 	/** Auf opsucht.net einmal pro Sitzung {@code /img login} anbieten – nur wenn der Name im Team ist (§3.1). */
