@@ -40,7 +40,7 @@ public final class AuthManager {
 	private static final String SITE_HOST = "clan-img.net";
 
 	private final ApiClient api;
-	private final CredentialStore store;
+	private volatile CredentialStore store;
 	private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
 		Thread t = new Thread(r, "IMG Blueprint Auth");
 		t.setDaemon(true);
@@ -67,6 +67,21 @@ public final class AuthManager {
 
 	public ApiClient api() {
 		return api;
+	}
+
+	/**
+	 * Server-Umgebung wechseln: andere API-Adresse und deren eigene Anmeldedaten.
+	 * Während eines laufenden Logins nicht möglich.
+	 */
+	public synchronized boolean switchServer(String baseUrl, CredentialStore newStore) {
+		if (loginRunning.get()) {
+			return false;
+		}
+		api.useBaseUrl(baseUrl);
+		store = newStore;
+		refreshing = null;
+		credentials = newStore.load().orElse(null);
+		return true;
 	}
 
 	// ── Geräte-Login ────────────────────────────────────────────────────────

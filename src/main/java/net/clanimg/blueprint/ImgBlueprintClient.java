@@ -42,13 +42,14 @@ public final class ImgBlueprintClient implements ClientModInitializer {
 			.orElse("dev");
 		var configDir = FabricLoader.getInstance().getConfigDir();
 		ModConfig config = ModConfig.load(configDir);
-		ApiClient api = new ApiClient(version, config.apiBaseUrl);
-		auth = new AuthManager(api, new CredentialStore(configDir));
+		ApiClient api = new ApiClient(version, config.apiBaseUrl());
+		auth = new AuthManager(api, new CredentialStore(configDir, config.environment()));
 
-		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> ImgCommand.register(dispatcher, auth));
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
+			ImgCommand.register(dispatcher, auth, config, configDir));
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> offerLoginOnOpsucht(client));
 
-		LOG.info("IMG Blueprint {} geladen · API {} · {}", version, api.baseUrl(),
+		LOG.info("IMG Blueprint {} geladen · {} ({}) · {}", version, config.environment().id(), api.baseUrl(),
 			auth.isLoggedIn() ? "angemeldet" : "nicht angemeldet");
 	}
 

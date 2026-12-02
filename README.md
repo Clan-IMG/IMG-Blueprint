@@ -18,7 +18,7 @@ Sie verbindet dein Spiel mit deinem IMG-Konto – Grundlage für Stempeluhr, Bau
 2. Die Mod öffnet `clan-img.net/link/minecraft` im Browser und zeigt einen Code im Chat (z. B. `K7Q-2MF`).
 3. Auf der Website prüfen, ob der Code übereinstimmt, und **Autorisieren** klicken.
 
-Weitere Befehle: `/img status`, `/img logout`.
+Weitere Befehle: `/img status`, `/img logout`, `/img api production|develop`.
 
 Dein Minecraft-Passwort bzw. Microsoft-Token verlässt nie dein Spiel: Die Mod beweist den Besitz deines
 Accounts über Mojangs Session-Server (wie beim Betreten eines Servers).
@@ -51,9 +51,10 @@ Gradle findet es über `gradle/gradle-daemon-jvm.properties` selbst – `JAVA_HO
 ./gradlew runClient    # Testclient
 ```
 
-Andere API statt `api.clan-img.net` (z. B. Dev-Server): in `config/img_blueprint/config.json` (wird beim ersten Start angelegt)
-`"apiBaseUrl": "https://…"` eintragen – oder als JVM-Argument `-Dimg_blueprint.api=…` (hat Vorrang). Nur HTTPS, HTTP nur für `localhost`.
-`/img status` zeigt, mit welchem Server die Mod gerade spricht.
+Server wechseln ingame: `/img api production` (Standard, `api.clan-img.net`) oder `/img api develop` (Entwicklungs-API).
+Die Auswahl wird in `config/img_blueprint/config.json` gespeichert (`/img api` zeigt den genauen Pfad); jede Umgebung hat ihre
+eigene Anmeldung (`credentials.json` bzw. `credentials-develop.json`). Ändert sich der Dev-Server, dort `developApiBaseUrl` anpassen.
+Für eine lokale API gilt beim Start das JVM-Argument `-Dimg_blueprint.api=http://localhost:8000` vorrangig (HTTP nur für `localhost`).
 
 ## Lizenz
 

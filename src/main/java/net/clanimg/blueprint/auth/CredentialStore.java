@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Optional;
+import net.clanimg.blueprint.config.ModConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,8 +25,12 @@ public final class CredentialStore {
 
 	private final Path file;
 
-	public CredentialStore(Path configDir) {
-		this.file = configDir.resolve("img_blueprint").resolve("credentials.json");
+	/** Eine Datei je Umgebung – beim Wechsel production ↔ develop bleibt die jeweilige Anmeldung erhalten. */
+	public CredentialStore(Path configDir, ModConfig.Environment environment) {
+		String name = environment == ModConfig.Environment.PRODUCTION
+			? "credentials.json"
+			: "credentials-" + environment.id() + ".json";
+		this.file = configDir.resolve("img_blueprint").resolve(name);
 	}
 
 	public Optional<Credentials> load() {
@@ -47,7 +52,7 @@ public final class CredentialStore {
 	public void save(Credentials creds) {
 		try {
 			Files.createDirectories(file.getParent());
-			Path tmp = file.resolveSibling("credentials.json.tmp");
+			Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
 			Files.deleteIfExists(tmp);
 			createOwnerOnly(tmp); // Rechte setzen, bevor das Token hineingeschrieben wird
 			Files.writeString(tmp, GSON.toJson(creds), StandardCharsets.UTF_8);

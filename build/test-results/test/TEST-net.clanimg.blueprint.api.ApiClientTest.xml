@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="net.clanimg.blueprint.api.ApiClientTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-02T13:27:14.938Z" hostname="s1debian13" time="0.507">
+<testsuite name="net.clanimg.blueprint.api.ApiClientTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-02T19:58:26.866Z" hostname="s1debian13" time="0.522">
   <properties/>
-  <testcase name="invalidConfiguredUrlFallsBackToLiveApi()" classname="net.clanimg.blueprint.api.ApiClientTest" time="0.49"/>
-  <testcase name="onlyHttpsExceptLocalhost()" classname="net.clanimg.blueprint.api.ApiClientTest" time="0.002"/>
-  <testcase name="pathSegmentEncodes()" classname="net.clanimg.blueprint.api.ApiClientTest" time="0.001"/>
-  <system-out><![CDATA[[14:27:15] [Test worker/WARN]: Ungültige API-Adresse „http://unsicher.example“ – nutze https://api.clan-img.net
+  <testcase name="invalidConfiguredUrlFallsBackToLiveApi()" classname="net.clanimg.blueprint.api.ApiClientTest" time="0.496"/>
+  <testcase name="onlyHttpsExceptLocalhost()" classname="net.clanimg.blueprint.api.ApiClientTest" time="0.003"/>
+  <testcase name="pathSegmentEncodes()" classname="net.clanimg.blueprint.api.ApiClientTest" time="0.004"/>
+  <system-out><![CDATA[[20:58:27] [Test worker/WARN]: Ungültige API-Adresse „http://unsicher.example“ – nutze https://api.clan-img.net
 ]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

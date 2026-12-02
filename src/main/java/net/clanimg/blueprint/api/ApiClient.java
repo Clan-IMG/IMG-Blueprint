@@ -19,7 +19,8 @@ import org.slf4j.LoggerFactory;
  * Schlanker HTTP-Client für {@code https://api.clan-img.net/mod/*}.
  *
  * <p>Die Mod enthält keine Secrets. Nur HTTPS – Ausnahme: {@code localhost} für die Entwicklung.
- * Adresse: JVM-Argument {@code -Dimg_blueprint.api=…} vor {@code apiBaseUrl} in {@code config.json}.
+ * Adresse kommt aus der Umgebung ({@code /img api production|develop}); ein JVM-Argument
+ * {@code -Dimg_blueprint.api=…} gilt beim Start vorrangig (lokale Entwicklung).
  */
 public final class ApiClient {
 	public static final String DEFAULT_BASE_URL = "https://api.clan-img.net";
@@ -30,20 +31,25 @@ public final class ApiClient {
 		.connectTimeout(Duration.ofSeconds(5))
 		.followRedirects(HttpClient.Redirect.NEVER)
 		.build();
-	private final URI baseUrl;
+	private volatile URI baseUrl;
 	private final String userAgent;
 
 	public ApiClient(String modVersion, String configuredBaseUrl) {
-		String raw = System.getProperty("img_blueprint.api", configuredBaseUrl == null ? DEFAULT_BASE_URL : configuredBaseUrl);
+		this.userAgent = "IMG-Blueprint/" + modVersion;
+		useBaseUrl(System.getProperty("img_blueprint.api", configuredBaseUrl == null ? DEFAULT_BASE_URL : configuredBaseUrl));
+	}
+
+	/** Server wechseln (z. B. {@code /img api develop}); ungültige Adressen → Live-API. */
+	public URI useBaseUrl(String raw) {
 		URI resolved;
 		try {
-			resolved = resolveBaseUrl(raw.trim());
+			resolved = resolveBaseUrl(String.valueOf(raw).trim());
 		} catch (IllegalArgumentException e) {
 			LoggerFactory.getLogger("IMG Blueprint").warn("Ungültige API-Adresse „{}“ – nutze {}", raw, DEFAULT_BASE_URL);
 			resolved = resolveBaseUrl(DEFAULT_BASE_URL);
 		}
 		this.baseUrl = resolved;
-		this.userAgent = "IMG-Blueprint/" + modVersion;
+		return resolved;
 	}
 
 	public URI baseUrl() {

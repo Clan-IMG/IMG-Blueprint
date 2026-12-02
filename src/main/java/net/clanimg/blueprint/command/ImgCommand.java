@@ -1,8 +1,12 @@
 package net.clanimg.blueprint.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import java.nio.file.Path;
 import net.clanimg.blueprint.ImgBlueprintClient;
 import net.clanimg.blueprint.auth.AuthManager;
+import net.clanimg.blueprint.auth.CredentialStore;
+import net.clanimg.blueprint.config.ModConfig;
+import net.clanimg.blueprint.config.ModConfig.Environment;
 import net.clanimg.blueprint.util.Chat;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -10,13 +14,19 @@ import net.minecraft.network.chat.Component;
 
 /**
  * Client-Befehle {@code /img …}. Ohne Login gibt es nur {@code /img login} (Prompt §3.4);
- * {@code timer auto|start|stop} folgen mit der Stempeluhr.
+ * {@code /img api production|develop} wechselt den Server, {@code timer auto|start|stop}
+ * folgen mit der Stempeluhr.
  */
 public final class ImgCommand {
 	private ImgCommand() {
 	}
 
-	public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher, AuthManager auth) {
+	public static void register(
+		CommandDispatcher<FabricClientCommandSource> dispatcher,
+		AuthManager auth,
+		ModConfig config,
+		Path configDir
+	) {
 		dispatcher.register(ClientCommandManager.literal("img")
 			.executes(ctx -> {
 				help(auth);
@@ -37,9 +47,22 @@ public final class ImgCommand {
 				return 1;
 			}))
 			.then(ClientCommandManager.literal("status").executes(ctx -> {
-				status(auth);
+				status(auth, config);
 				return 1;
-			})));
+			}))
+			.then(ClientCommandManager.literal("api")
+				.executes(ctx -> {
+					showServer(auth, config);
+					return 1;
+				})
+				.then(ClientCommandManager.literal(Environment.PRODUCTION.id()).executes(ctx -> {
+					switchServer(auth, config, configDir, Environment.PRODUCTION);
+					return 1;
+				}))
+				.then(ClientCommandManager.literal(Environment.DEVELOP.id()).executes(ctx -> {
+					switchServer(auth, config, configDir, Environment.DEVELOP);
+					return 1;
+				}))));
 	}
 
 	private static void help(AuthManager auth) {
@@ -48,12 +71,47 @@ public final class ImgCommand {
 				.append(" verbindest du die Mod mit deinem IMG-Konto."));
 			return;
 		}
-		Chat.info(Chat.suggest("/img status", "/img status").append(Chat.text(" · ")).append(Chat.suggest("/img logout", "/img logout")));
+		Chat.info(Chat.suggest("/img status", "/img status").append(Chat.text(" · "))
+			.append(Chat.suggest("/img api", "/img api")).append(Chat.text(" · "))
+			.append(Chat.suggest("/img logout", "/img logout")));
 	}
 
-	private static void status(AuthManager auth) {
+	private static Component serverLine(AuthManager auth, ModConfig config) {
+		return Component.literal("Server ").append(Chat.highlight(config.environment().id()))
+			.append(" (" + auth.api().baseUrl().getHost() + ")");
+	}
+
+	private static void showServer(AuthManager auth, ModConfig config) {
+		Chat.info(serverLine(auth, config));
+		Chat.info(Component.literal("Wechseln: ")
+			.append(Chat.suggest("/img api production", "/img api production"))
+			.append(Chat.text(" · "))
+			.append(Chat.suggest("/img api develop", "/img api develop")));
+		Chat.info(Component.literal("Einstellungen: ").append(Chat.highlight(String.valueOf(config.file()))));
+	}
+
+	private static void switchServer(AuthManager auth, ModConfig config, Path configDir, Environment env) {
+		if (config.environment() == env) {
+			Chat.info(Component.literal("Schon auf ").append(serverLine(auth, config)).append("."));
+			return;
+		}
+		Environment previous = config.environment();
+		config.environment = env.id();
+		if (!auth.switchServer(config.apiBaseUrl(), new CredentialStore(configDir, env))) {
+			config.environment = previous.id();
+			Chat.error("Während einer laufenden Anmeldung kann der Server nicht gewechselt werden.");
+			return;
+		}
+		config.setEnvironment(env); // speichern – gilt auch nach dem Neustart
+		Chat.info(Component.literal("Gewechselt zu ").append(serverLine(auth, config)).append(". ")
+			.append(auth.isLoggedIn()
+				? Component.literal("Angemeldet.")
+				: Component.literal("Nicht angemeldet – ").append(Chat.suggest("/img login", "/img login"))));
+	}
+
+	private static void status(AuthManager auth, ModConfig config) {
 		Chat.info(Component.literal("Version ").append(Chat.highlight(ImgBlueprintClient.version()))
-			.append(" · Server ").append(Chat.highlight(auth.api().baseUrl().getHost())));
+			.append(" · ").append(serverLine(auth, config)));
 		if (!auth.isLoggedIn()) {
 			Chat.info(Component.literal("Nicht angemeldet. ").append(Chat.suggest("/img login", "/img login")));
 			return;
