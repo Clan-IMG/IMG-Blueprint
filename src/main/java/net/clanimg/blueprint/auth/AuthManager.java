@@ -56,6 +56,30 @@ public final class AuthManager {
 		this.api = api;
 		this.store = store;
 		this.credentials = store.load().orElse(null);
+		// im Web getrennt/entknüpft? → spätestens nach 5 min lokal abmelden (bis Echtzeit-Events kommen)
+		scheduler.scheduleAtFixedRate(() -> {
+			if (credentials != null && Minecraft.getInstance().getConnection() != null) {
+				verify();
+			}
+		}, 5, 5, TimeUnit.MINUTES);
+	}
+
+	/**
+	 * Fragt den Server, ob die Anmeldung noch gilt. {@code false} = getrennt/abgelaufen (lokal schon abgemeldet).
+	 * Bei Netzwerkproblemen bleibt die Anmeldung bestehen ({@code true}).
+	 */
+	public CompletableFuture<Boolean> verify() {
+		if (credentials == null) {
+			return CompletableFuture.completedFuture(false);
+		}
+		return authorized("GET", "/mod/me", null)
+			.handle((ok, error) -> {
+				if (error == null) {
+					return true;
+				}
+				ApiException api = unwrap(error);
+				return api == null || !(api.status() == 401 || api.status() == 403) ? credentials != null : false;
+			});
 	}
 
 	public boolean isLoggedIn() {

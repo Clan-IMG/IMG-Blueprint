@@ -35,13 +35,20 @@ public final class ImgCommand {
 				return 1;
 			})
 			.then(ClientCommandManager.literal("login").executes(ctx -> {
-				if (auth.isLoggedIn()) {
-					Chat.info(Component.literal("Schon angemeldet als ")
-						.append(Chat.highlight(auth.credentials().map(c -> c.minecraftName()).orElse("?")))
-						.append(". Zum Wechseln erst ").append(Chat.suggest("/img logout", "/img logout")).append("."));
-				} else {
+				if (!auth.isLoggedIn()) {
 					auth.login();
+					return 1;
 				}
+				// lokal angemeldet – gilt das noch? (z. B. im Web getrennt)
+				auth.verify().thenAccept(valid -> {
+					if (valid) {
+						Chat.info(Component.literal("Schon angemeldet als ")
+							.append(Chat.highlight(auth.credentials().map(c -> c.minecraftName()).orElse("?")))
+							.append(". Zum Wechseln erst ").append(Chat.suggest("/img logout", "/img logout")).append("."));
+					} else {
+						auth.login();
+					}
+				});
 				return 1;
 			}))
 			.then(ClientCommandManager.literal("logout").executes(ctx -> {

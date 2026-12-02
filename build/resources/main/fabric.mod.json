@@ -1,7 +1,7 @@
 {
 	"schemaVersion": 1,
 	"id": "img_blueprint",
-	"version": "0.3.0",
+	"version": "0.3.1",
 	"name": "IMG Blueprint",
 	"description": "Bau-Tracking, Stempeluhr und HUD für das Team von Clan IMG auf opsucht.net.",
 	"authors": [

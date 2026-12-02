@@ -22,7 +22,7 @@ public final class ApiException extends RuntimeException {
 	/** Anmeldung ist endgültig weg (gesperrt, entknüpft, kein Team mehr) – lokal abmelden. */
 	public boolean isFatalAuth() {
 		return switch (code) {
-			case "token_reused", "uuid_mismatch", "not_team", "banned" -> true;
+			case "token_reused", "uuid_mismatch", "not_team", "banned", "device_revoked" -> true;
 			default -> false;
 		};
 	}
