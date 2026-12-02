@@ -48,6 +48,7 @@ public final class ImgCommand {
 	}
 
 	private static void status(AuthManager auth) {
+		Chat.info("Server: " + auth.api().baseUrl().getHost());
 		if (!auth.isLoggedIn()) {
 			Chat.info("Nicht angemeldet. /img login");
 			return;
