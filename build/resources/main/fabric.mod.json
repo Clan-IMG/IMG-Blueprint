@@ -1,9 +1,9 @@
 {
 	"schemaVersion": 1,
 	"id": "img_blueprint",
-	"version": "0.3.1",
+	"version": "0.4.0",
 	"name": "IMG Blueprint",
-	"description": "Bau-Tracking, Stempeluhr und HUD für das Team von Clan IMG auf opsucht.net.",
+	"description": "Stempeluhr mit automatischer Pause und Zähler für gebaute Blöcke – für das Team von Clan IMG auf opsucht.net.",
 	"authors": [
 		"Clan IMG"
 	],
@@ -28,8 +28,5 @@
 		"minecraft": "~1.21.11",
 		"java": ">=21",
 		"fabric-api": "*"
-	},
-	"suggests": {
-		"litematica": "*"
 	}
 }
