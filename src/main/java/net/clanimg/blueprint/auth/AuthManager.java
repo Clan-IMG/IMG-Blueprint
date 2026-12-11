@@ -94,24 +94,9 @@ public final class AuthManager {
 		return api;
 	}
 
-	/** Wird nach erfolgreichem {@code /img login} aufgerufen (z. B. Stempeluhr-Zustand laden). */
+	/** Wird nach erfolgreichem der Anmeldung aufgerufen (z. B. Stempeluhr-Zustand laden). */
 	public void onLogin(Runnable listener) {
 		loginListeners.add(listener);
-	}
-
-	/**
-	 * Server-Umgebung wechseln: andere API-Adresse und deren eigene Anmeldedaten.
-	 * Während eines laufenden Logins nicht möglich.
-	 */
-	public synchronized boolean switchServer(String baseUrl, CredentialStore newStore) {
-		if (loginRunning.get()) {
-			return false;
-		}
-		api.useBaseUrl(baseUrl);
-		store = newStore;
-		refreshing = null;
-		credentials = newStore.load().orElse(null);
-		return true;
 	}
 
 	// ── Geräte-Login ────────────────────────────────────────────────────────
@@ -173,7 +158,7 @@ public final class AuthManager {
 	private void pollLink(String linkId, String uuid, int intervalSeconds, long deadlineMillis) {
 		if (System.currentTimeMillis() > deadlineMillis) {
 			loginRunning.set(false);
-			Chat.error("Anmeldung abgelaufen. Bitte /img login erneut.");
+			Chat.error("Anmeldung abgelaufen. Bitte /img timer start erneut.");
 			return;
 		}
 		scheduler.schedule(() -> {
@@ -187,7 +172,7 @@ public final class AuthManager {
 						case "pending" -> pollLink(linkId, uuid, intervalSeconds, deadlineMillis);
 						default -> {
 							loginRunning.set(false);
-							Chat.error("Anmeldung abgelaufen. Bitte /img login erneut.");
+							Chat.error("Anmeldung abgelaufen. Bitte /img timer start erneut.");
 						}
 					}
 				})
@@ -233,7 +218,7 @@ public final class AuthManager {
 	public CompletableFuture<JsonObject> authorized(String method, String path, JsonObject body) {
 		Credentials current = credentials;
 		if (current == null) {
-			return CompletableFuture.failedFuture(new ApiException(401, "token_missing", "Bitte zuerst /img login."));
+			return CompletableFuture.failedFuture(new ApiException(401, "token_missing", "Bitte zuerst /img timer start."));
 		}
 		CompletableFuture<Credentials> fresh = current.accessExpiresWithin(REFRESH_MARGIN_MILLIS)
 			? refresh(current)

@@ -3,7 +3,6 @@ package net.clanimg.blueprint.timer;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -24,21 +23,23 @@ import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.network.chat.Component;
 
 /**
- * Stempeluhr der Mod (Prompt §5) – steuert dieselbe Session wie die Stempelkarte im Web.
+ * Stempeluhr der Mod (Prompt §5.0) – dieselbe Schicht wie die Stempelkarte im Web.
  *
  * <ul>
- *   <li>Modi (§5.1): {@code auto} (Standard, nur opsucht.net) startet beim ersten Block am Auftragsplot und
- *       stoppt nach 5 min ohne Aktivität oder ohne Anwesenheit am Auftragsplot; {@code start} läuft immer
- *       (z. B. Vorbau), Inaktivität stoppt trotzdem; {@code stop} = aus bis zum nächsten Betreten.</li>
- *   <li>{@code /img timer start|stop}; Ausstempeln mit Pflicht-Grund und optional Ticket.</li>
- *   <li>Heartbeat alle 60 s – bleibt er 5 min aus, schließt der Server selbst.</li>
- *   <li>Auto-Stopp nach 5 min ohne Bau-Aktivität (Blöcke setzen/abbauen) und beim Verlassen des Servers;
- *       die Leerlaufzeit wird nicht bezahlt.</li>
- *   <li>Im Web gestartete Schichten werden angezeigt, aber nie automatisch von der Mod beendet.</li>
+ *   <li>{@code /img timer start}: Ticket wählen (nur eigene, zugewiesene), dann läuft die Uhr für dieses Ticket.</li>
+ *   <li>Keine Aktivität (Bewegung, Blöcke setzen/abbauen) für 5 min → <b>Pause</b>: die Schicht wird ohne die
+ *       Leerlaufzeit beendet. Sobald man wieder aktiv ist, beginnt automatisch eine neue Schicht für dasselbe Ticket.</li>
+ *   <li>{@code /img timer stop}: Grund angeben, Uhr aus (keine automatische Fortsetzung mehr).</li>
+ *   <li>Server verlassen / Spiel schließen → aus. Heartbeat alle 60 s – bleibt er 5 min aus, schließt der Server selbst.</li>
+ *   <li>Im Web gestartete Schichten werden angezeigt und können gestoppt, aber nie automatisch pausiert werden.</li>
  * </ul>
  */
 public final class TimerManager {
 	private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault());
+	private static final long RESUME_RETRY_MILLIS = 60_000;
+
+	/** Zustand aus Sicht der Mod. */
+	public enum State { OFF, RUNNING, PAUSED }
 
 	private final AuthManager auth;
 	private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -48,95 +49,51 @@ public final class TimerManager {
 	});
 	private final AtomicBoolean busy = new AtomicBoolean(false);
 
-	/** Modus nach §5.1. */
-	public enum Mode { AUTO, MANUAL, OFF }
+	private volatile State state = State.OFF;
+	/** Ticket der Uhr (läuft oder pausiert). */
+	private volatile String orderId;
+	private volatile String lastOrderId;
+	private volatile String server;
+	private volatile long lastActivityMillis = System.currentTimeMillis();
+	private volatile long resumeBlockedUntil;
+	private volatile boolean startAfterLogin;
 
-	private volatile Mode mode = Mode.AUTO;
-	private volatile long lastOnOrderPlotMillis = System.currentTimeMillis();
-	private volatile long autoStartBlockedUntil;
-
+	// Schicht auf dem Server (auch im Web gestartete)
 	private volatile boolean running;
 	private volatile long sessionId;
 	private volatile String source;
 	private volatile Instant startedAt;
-	private volatile String orderId;
-	private volatile long lastActivityMillis = System.currentTimeMillis();
 	private volatile int heartbeatSeconds = 60;
 	private volatile int idleStopSeconds = 300;
 	private volatile List<String> tickets = List.of();
 	private ScheduledFuture<?> heartbeat;
+	private Runnable beforeStop = () -> { };
 
 	public TimerManager(AuthManager auth) {
 		this.auth = auth;
 		scheduler.scheduleAtFixedRate(this::checkIdle, 10, 10, TimeUnit.SECONDS);
 	}
 
-	public boolean isRunning() {
-		return running;
+	public State state() {
+		return state;
 	}
 
-	/** Bau-Aktivität (Block gesetzt/abgebaut) – hält den Timer am Laufen. */
+	/** Ticket, für das gerade gezählt wird (läuft oder pausiert, wird beim Aktivwerden fortgesetzt). */
+	public String orderId() {
+		return state == State.OFF ? null : orderId;
+	}
+
+	/** Wird vor jedem Stopp/jeder Pause ausgeführt (gesammelte Blöcke abschicken). */
+	public void beforeStop(Runnable action) {
+		beforeStop = action;
+	}
+
+	/** Aktivität (Bewegung, Block gesetzt/abgebaut): hält die Uhr am Laufen bzw. setzt eine Pause fort. */
 	public void onActivity() {
 		lastActivityMillis = System.currentTimeMillis();
-	}
-
-	public Mode mode() {
-		return mode;
-	}
-
-	/** Spieler steht auf dem Auftragsplot (alle 1 s vom BlockTracker). */
-	public void onOrderPlotPresence() {
-		lastOnOrderPlotMillis = System.currentTimeMillis();
-	}
-
-	/** Bestätigter Block am Auftragsplot. */
-	public void onOrderPlotActivity() {
-		onActivity();
-		onOrderPlotPresence();
-	}
-
-	/** Server betreten: nach „stop“ wieder automatisch (§5.1). */
-	public void onJoin() {
-		if (mode == Mode.OFF) {
-			mode = Mode.AUTO;
+		if (state == State.PAUSED && System.currentTimeMillis() >= resumeBlockedUntil) {
+			resume();
 		}
-	}
-
-	/** {@code /img timer auto}. */
-	public void setAuto() {
-		mode = Mode.AUTO;
-		Chat.info(Component.literal("Stempeluhr auf ").append(Chat.highlight("auto"))
-			.append(" – startet beim ersten Block an deinem Auftragsplot (nur opsucht.net)."));
-	}
-
-	/**
-	 * Modus „auto“: beim ersten bestätigten Block am Auftragsplot einstempeln (mit Ticket).
-	 * @return true, wenn die Schicht läuft oder gerade startet – dann darf getrackt werden
-	 */
-	public boolean autoStart(String orderId) {
-		if (running) {
-			return true;
-		}
-		if (mode != Mode.AUTO || !Servers.OPSUCHT.equals(Servers.current())
-			|| System.currentTimeMillis() < autoStartBlockedUntil || !busy.compareAndSet(false, true)) {
-			return busy.get(); // Start läuft bereits → Ereignisse dürfen in die Warteschlange
-		}
-		onOrderPlotActivity();
-		JsonObject body = new JsonObject();
-		body.addProperty("eventId", UUID.randomUUID().toString());
-		body.addProperty("server", Servers.OPSUCHT);
-		body.addProperty("orderId", orderId);
-		auth.authorized("POST", "/mod/time/start", body)
-			.thenAccept(state -> {
-				apply(state);
-				Chat.info(Component.literal("Automatisch eingestempelt · Ticket ").append(Chat.highlight(orderId)).append("."));
-			})
-			.exceptionally(error -> {
-				autoStartBlockedUntil = System.currentTimeMillis() + 60_000; // nicht bei jedem Block erneut versuchen
-				return report(error);
-			})
-			.whenComplete((ok, error) -> busy.set(false));
-		return true;
 	}
 
 	private boolean ownedByMod() {
@@ -153,29 +110,38 @@ public final class TimerManager {
 		return auth.authorized("GET", "/mod/time", null).thenAccept(this::apply);
 	}
 
-	private synchronized void apply(JsonObject state) {
+	private synchronized void apply(JsonObject json) {
 		boolean wasRunning = running;
-		running = state.has("running") && state.get("running").getAsBoolean();
+		running = json.has("running") && json.get("running").getAsBoolean();
 		if (running) {
-			sessionId = state.get("sessionId").getAsLong();
-			source = optString(state, "source");
-			orderId = optString(state, "orderId");
-			String started = optString(state, "startedAt");
+			sessionId = json.get("sessionId").getAsLong();
+			source = optString(json, "source");
+			String started = optString(json, "startedAt");
 			startedAt = started == null ? Instant.now() : Instant.parse(started);
+			String serverOrder = optString(json, "orderId");
+			if (serverOrder != null) {
+				orderId = serverOrder;
+			}
+			if ("mod".equals(source) && state != State.RUNNING) {
+				state = State.RUNNING; // z. B. nach einem Absturz: offene Mod-Schicht übernehmen
+				onActivityQuiet();
+			}
 		} else {
 			sessionId = 0;
 			source = null;
-			orderId = null;
 			startedAt = null;
+			if (state == State.RUNNING) {
+				state = State.OFF; // im Web ausgestempelt oder vom Server geschlossen
+			}
 		}
-		if (state.has("limits")) {
-			JsonObject limits = state.getAsJsonObject("limits");
+		if (json.has("limits")) {
+			JsonObject limits = json.getAsJsonObject("limits");
 			heartbeatSeconds = Math.max(15, limits.get("heartbeatSeconds").getAsInt());
 			idleStopSeconds = Math.max(60, limits.get("idleStopSeconds").getAsInt());
 		}
-		if (state.has("tickets")) {
+		if (json.has("tickets")) {
 			List<String> ids = new ArrayList<>();
-			JsonArray array = state.getAsJsonArray("tickets");
+			JsonArray array = json.getAsJsonArray("tickets");
 			for (JsonElement t : array) {
 				ids.add(t.getAsJsonObject().get("orderId").getAsString());
 			}
@@ -183,7 +149,7 @@ public final class TimerManager {
 		}
 		if (ownedByMod()) {
 			if (!wasRunning) {
-				onActivity();
+				onActivityQuiet();
 			}
 			scheduleHeartbeat();
 		} else {
@@ -191,106 +157,204 @@ public final class TimerManager {
 		}
 	}
 
+	private void onActivityQuiet() {
+		lastActivityMillis = System.currentTimeMillis();
+	}
+
 	private static String optString(JsonObject obj, String key) {
 		JsonElement value = obj.get(key);
 		return value == null || value.isJsonNull() ? null : value.getAsString();
 	}
 
-	// ── Starten / Stoppen ───────────────────────────────────────────────────
+	/** Nach erfolgreicher Anmeldung (auch über {@code /img timer start} ausgelöst). */
+	public void onLogin() {
+		if (startAfterLogin) {
+			startAfterLogin = false;
+			start();
+		} else {
+			refresh().exceptionally(error -> null);
+		}
+	}
 
+	// ── /img timer start ────────────────────────────────────────────────────
+
+	/** Ohne Login: Anmeldung starten und danach direkt das Ticket-Fenster öffnen. */
 	public void start() {
-		if (!requireLogin()) {
+		if (!auth.isLoggedIn()) {
+			startAfterLogin = true;
+			auth.login();
 			return;
 		}
-		String server = Servers.current();
-		if (server == null) {
+		if (Servers.current() == null) {
 			Chat.error("Die Stempeluhr läuft nur auf opsucht.net oder dem Clan-Server.");
 			return;
 		}
-		if (!busy.compareAndSet(false, true)) {
+		refresh().thenRun(() -> {
+			if (running) {
+				Chat.info(Component.literal("Du bist schon eingestempelt – seit ").append(Chat.highlight(since()))
+					.append(orderId != null ? " · " + orderId : "").append(". ")
+					.append(Chat.suggest("/img timer stop", "/img timer stop")));
+				return;
+			}
+			if (tickets.isEmpty()) {
+				Chat.error("Du bist keinem offenen Ticket zugewiesen.");
+				return;
+			}
+			String preselect = tickets.contains(lastOrderId) ? lastOrderId : tickets.get(0);
+			ScreenQueue.open(new StartScreen(this, tickets, preselect));
+		}).exceptionally(this::report);
+	}
+
+	/** Aus dem Start-Fenster. */
+	void begin(String ticket) {
+		String current = Servers.current();
+		if (current == null || !busy.compareAndSet(false, true)) {
 			return;
 		}
-		mode = Mode.MANUAL;
-		JsonObject body = new JsonObject();
-		body.addProperty("eventId", UUID.randomUUID().toString());
-		body.addProperty("server", server);
-		auth.authorized("POST", "/mod/time/start", body)
-			.thenAccept(state -> {
-				apply(state);
-				if (state.has("changed") && !state.get("changed").getAsBoolean()) {
+		sendStart(ticket, current)
+			.thenAccept(json -> {
+				lastOrderId = ticket;
+				if (json.has("changed") && !json.get("changed").getAsBoolean()) {
 					Chat.info(Component.literal("Du bist schon eingestempelt – seit ").append(Chat.highlight(since())).append("."));
 				} else {
-					Chat.info(Component.literal("Eingestempelt um ").append(Chat.highlight(since())).append("."));
+					Chat.info(Component.literal("Eingestempelt für ").append(Chat.highlight(ticket))
+						.append(" · pausiert automatisch, wenn du nichts tust."));
 				}
 			})
 			.exceptionally(this::report)
 			.whenComplete((ok, error) -> busy.set(false));
 	}
 
-	/** {@code /img timer stop}: Fenster mit Grund + Ticket (vorausgewählt: aktuelles Ticket). */
+	private CompletableFuture<JsonObject> sendStart(String ticket, String currentServer) {
+		JsonObject body = new JsonObject();
+		body.addProperty("eventId", UUID.randomUUID().toString());
+		body.addProperty("server", currentServer);
+		body.addProperty("orderId", ticket);
+		return auth.authorized("POST", "/mod/time/start", body).thenApply(json -> {
+			orderId = ticket;
+			server = currentServer;
+			apply(json);
+			if (running) {
+				state = State.RUNNING;
+			}
+			onActivityQuiet();
+			return json;
+		});
+	}
+
+	// ── Pause / Fortsetzen ──────────────────────────────────────────────────
+
+	private void checkIdle() {
+		if (state != State.RUNNING || !ownedByMod()) {
+			return;
+		}
+		if (shouldPause(System.currentTimeMillis() - lastActivityMillis, idleStopSeconds)) {
+			pause();
+		}
+	}
+
+	/** Pause, sobald so lange keine Aktivität war wie der Server vorgibt (Standard 5 min). */
+	static boolean shouldPause(long idleMillis, int idleStopSeconds) {
+		return idleMillis >= idleStopSeconds * 1000L;
+	}
+
+	private void pause() {
+		long idle = Math.max(0, (System.currentTimeMillis() - lastActivityMillis) / 1000);
+		beforeStop.run();
+		JsonObject body = stopBody(null);
+		body.addProperty("auto", "idle");
+		body.addProperty("idleSeconds", idle);
+		sendStop(body).thenAccept(changed -> {
+			if (state != State.RUNNING || running) {
+				return; // inzwischen gestoppt – oder der Server war nicht erreichbar: beim nächsten Check erneut
+			}
+			state = State.PAUSED;
+			// erst nach echter neuer Aktivität fortsetzen (nicht durch die letzte Bewegung vor der Pause)
+			resumeBlockedUntil = System.currentTimeMillis() + 2_000;
+			Chat.info(Component.literal("Stempeluhr pausiert – keine Aktivität. Läuft weiter, sobald du dich bewegst."));
+			Minecraft mc = Minecraft.getInstance();
+			mc.execute(() -> SystemToast.add(mc.getToastManager(), new SystemToast.SystemToastId(5000L),
+				Component.literal("Stempeluhr pausiert"), Component.literal("Keine Aktivität · " + orderId)));
+		}).join();
+	}
+
+	private void resume() {
+		String ticket = orderId;
+		String current = Servers.current();
+		if (ticket == null || current == null || !busy.compareAndSet(false, true)) {
+			return;
+		}
+		sendStart(ticket, current)
+			.thenAccept(json -> Chat.info(Component.literal("Stempeluhr läuft weiter · ").append(Chat.highlight(ticket)).append(".")))
+			.exceptionally(error -> {
+				resumeBlockedUntil = System.currentTimeMillis() + RESUME_RETRY_MILLIS; // nicht bei jedem Schritt erneut
+				return report(error);
+			})
+			.whenComplete((ok, error) -> busy.set(false));
+	}
+
+	// ── /img timer stop ─────────────────────────────────────────────────────
+
+	/** Läuft die Uhr: Fenster mit Grund. Ist sie pausiert: einfach aus. */
 	public void requestStop() {
-		if (!requireLogin()) {
+		if (!auth.isLoggedIn()) {
+			Chat.info("Du bist nicht eingestempelt.");
 			return;
 		}
 		refresh().thenRun(() -> {
-			if (!running) {
+			if (running) {
+				ScreenQueue.open(new StopScreen(this, orderId));
+			} else if (state == State.PAUSED) {
+				state = State.OFF;
+				Chat.info(Component.literal("Stempeluhr aus (war pausiert)."));
+			} else {
 				Chat.info("Du bist nicht eingestempelt.");
-				return;
 			}
-			ScreenQueue.open(new StopScreen(this, tickets, orderId));
 		}).exceptionally(this::report);
 	}
 
-	/** Aus dem Stopp-Fenster. „stop“ = aus bis zum nächsten Betreten des Servers (§5.1). */
-	void stop(String reason, String ticket) {
-		mode = Mode.OFF;
-		JsonObject body = new JsonObject();
-		body.addProperty("eventId", UUID.randomUUID().toString());
-		body.addProperty("reason", reason);
-		if (ticket != null) {
-			body.addProperty("orderId", ticket);
-		}
-		sendStop(body, null);
+	/** Aus dem Stopp-Fenster. */
+	void stop(String reason) {
+		beforeStop.run();
+		JsonObject body = stopBody(reason);
+		state = State.OFF;
+		sendStop(body).thenAccept(result -> {
+			if (result != null) {
+				Chat.info(Component.literal("Ausgestempelt").append(result).append("."));
+			}
+		});
 	}
 
-	private void autoStop(String kind) {
-		long idle = Math.max(0, (System.currentTimeMillis() - lastActivityMillis) / 1000);
+	private JsonObject stopBody(String reason) {
 		JsonObject body = new JsonObject();
 		body.addProperty("eventId", UUID.randomUUID().toString());
-		body.addProperty("auto", kind);
-		body.addProperty("idleSeconds", idle);
+		if (reason != null) {
+			body.addProperty("reason", reason);
+		}
 		if (orderId != null) {
 			body.addProperty("orderId", orderId);
 		}
-		sendStop(body, kind).join();
+		return body;
 	}
 
-	private CompletableFuture<Void> sendStop(JsonObject body, String autoKind) {
+	/** @return „ · 1 h 5 min“ bei einer echten Änderung, {@code null} sonst bzw. bei Fehlern */
+	private CompletableFuture<String> sendStop(JsonObject body) {
 		if (!busy.compareAndSet(false, true)) {
 			return CompletableFuture.completedFuture(null);
 		}
 		return auth.authorized("POST", "/mod/time/stop", body)
-			.thenAccept(result -> {
+			.thenApply(result -> {
 				boolean changed = result.has("changed") && result.get("changed").getAsBoolean();
-				String duration = changed && result.has("durationSeconds")
-					? formatDuration(result.get("durationSeconds").getAsLong())
-					: null;
 				clearLocal();
 				if (!changed) {
-					return;
+					return null;
 				}
-				if ("idle".equals(autoKind)) {
-					String message = "Keine Aktivität am Auftrag" + (duration != null ? " · " + duration : "");
-					Chat.info(Component.literal("Stempeluhr gestoppt – keine Aktivität. ")
-						.append(Chat.suggest("/img timer start", "/img timer start")));
-					Minecraft mc = Minecraft.getInstance();
-					mc.execute(() -> SystemToast.add(mc.getToastManager(), new SystemToast.SystemToastId(5000L),
-						Component.literal("Stempeluhr gestoppt"), Component.literal(message)));
-				} else if (autoKind == null) {
-					Chat.info(Component.literal("Ausgestempelt").append(duration != null ? " · " + duration : "").append("."));
-				}
+				return result.has("durationSeconds") ? " · " + formatDuration(result.get("durationSeconds").getAsLong()) : "";
 			})
-			.exceptionally(this::report)
+			.exceptionally(error -> {
+				report(error);
+				return null;
+			})
 			.whenComplete((ok, error) -> busy.set(false));
 	}
 
@@ -298,43 +362,44 @@ public final class TimerManager {
 		running = false;
 		sessionId = 0;
 		source = null;
-		orderId = null;
 		startedAt = null;
 		cancelHeartbeat();
 	}
 
-	// ── Automatik ───────────────────────────────────────────────────────────
+	// ── Verlassen ───────────────────────────────────────────────────────────
 
-	private void checkIdle() {
-		if (!ownedByMod()) {
-			return;
-		}
-		long now = System.currentTimeMillis();
-		long idleMillis = now - lastActivityMillis;
-		boolean awayFromPlot = mode == Mode.AUTO && now - lastOnOrderPlotMillis >= idleStopSeconds * 1000L;
-		if (idleMillis >= idleStopSeconds * 1000L || awayFromPlot) {
-			autoStop("idle");
-		}
-	}
-
-	/** Server verlassen: eigene Mod-Schicht sofort beenden (§5.1). */
+	/** Server verlassen: eigene Schicht sofort beenden, keine automatische Fortsetzung. */
 	public void onDisconnect() {
-		if (ownedByMod()) {
-			scheduler.execute(() -> autoStop("left"));
+		boolean owned = state == State.RUNNING && ownedByMod();
+		state = State.OFF;
+		if (owned) {
+			scheduler.execute(this::stopLeft);
 		}
 	}
 
 	/** Spiel wird geschlossen: kurz versuchen auszustempeln, sonst greift der Heartbeat-Timeout. */
 	public void onClientStopping() {
-		if (!ownedByMod()) {
+		boolean owned = state == State.RUNNING && ownedByMod();
+		state = State.OFF;
+		if (!owned) {
 			return;
 		}
 		try {
-			CompletableFuture.runAsync(() -> autoStop("left"), scheduler).get(3, TimeUnit.SECONDS);
+			CompletableFuture.runAsync(this::stopLeft, scheduler).get(3, TimeUnit.SECONDS);
 		} catch (Exception ignored) {
 			// Server schließt die Schicht nach 5 min ohne Heartbeat selbst
 		}
 	}
+
+	private void stopLeft() {
+		beforeStop.run();
+		JsonObject body = stopBody(null);
+		body.addProperty("auto", "left");
+		body.addProperty("idleSeconds", 0);
+		sendStop(body).join();
+	}
+
+	// ── Heartbeat ───────────────────────────────────────────────────────────
 
 	private synchronized void scheduleHeartbeat() {
 		if (heartbeat != null && !heartbeat.isDone()) {
@@ -357,10 +422,11 @@ public final class TimerManager {
 		JsonObject body = new JsonObject();
 		body.addProperty("sessionId", sessionId);
 		auth.authorized("POST", "/mod/time/heartbeat", body)
-			.thenAccept(state -> {
-				boolean stillRunning = state.has("running") && state.get("running").getAsBoolean();
+			.thenAccept(json -> {
+				boolean stillRunning = json.has("running") && json.get("running").getAsBoolean();
 				if (!stillRunning) {
 					clearLocal();
+					state = State.OFF;
 					Chat.info("Deine Schicht wurde beendet (im Web ausgestempelt oder Verbindung zu lange weg).");
 				}
 			})
@@ -368,24 +434,6 @@ public final class TimerManager {
 	}
 
 	// ── Anzeige ─────────────────────────────────────────────────────────────
-
-	public void status() {
-		if (!requireLogin()) {
-			return;
-		}
-		refresh().thenRun(() -> {
-			if (!running) {
-				Chat.info(Component.literal("Nicht eingestempelt · Modus ").append(Chat.highlight(mode.name().toLowerCase()))
-					.append(". ").append(Chat.suggest("/img timer start", "/img timer start")));
-				return;
-			}
-			Component line = Component.literal("Eingestempelt seit ").append(Chat.highlight(since()))
-				.append(" (" + formatDuration(Duration.between(startedAt, Instant.now()).getSeconds()) + ")")
-				.append(orderId != null ? " · Ticket " + orderId : "")
-				.append("mod".equals(source) ? "" : " · im Web gestartet");
-			Chat.info(line);
-		}).exceptionally(this::report);
-	}
 
 	private String since() {
 		return startedAt == null ? "–" : TIME.format(startedAt);
@@ -395,14 +443,6 @@ public final class TimerManager {
 		long h = seconds / 3600;
 		long m = (seconds % 3600) / 60;
 		return h > 0 ? h + " h " + m + " min" : m + " min";
-	}
-
-	private boolean requireLogin() {
-		if (auth.isLoggedIn()) {
-			return true;
-		}
-		Chat.info(Component.literal("Bitte zuerst ").append(Chat.suggest("/img login", "/img login")).append("."));
-		return false;
 	}
 
 	private Void report(Throwable error) {

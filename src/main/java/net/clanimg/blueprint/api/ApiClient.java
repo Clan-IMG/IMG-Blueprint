@@ -19,7 +19,7 @@ import org.slf4j.LoggerFactory;
  * Schlanker HTTP-Client für {@code https://api.clan-img.net/mod/*}.
  *
  * <p>Die Mod enthält keine Secrets. Nur HTTPS – Ausnahme: {@code localhost} für die Entwicklung.
- * Adresse kommt aus der Umgebung ({@code /img api production|develop}); ein JVM-Argument
+ * Adresse kommt aus der Umgebung ({@code environment} in config.json); ein JVM-Argument
  * {@code -Dimg_blueprint.api=…} gilt beim Start vorrangig (lokale Entwicklung).
  */
 public final class ApiClient {
@@ -39,7 +39,7 @@ public final class ApiClient {
 		useBaseUrl(System.getProperty("img_blueprint.api", configuredBaseUrl == null ? DEFAULT_BASE_URL : configuredBaseUrl));
 	}
 
-	/** Server wechseln (z. B. {@code /img api develop}); ungültige Adressen → Live-API. */
+	/** Server wechseln; ungültige Adressen → Live-API. */
 	public URI useBaseUrl(String raw) {
 		URI resolved;
 		try {

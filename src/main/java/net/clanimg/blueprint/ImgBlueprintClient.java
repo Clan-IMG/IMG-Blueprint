@@ -15,10 +15,9 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -26,22 +25,22 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Einstiegspunkt der Client-Mod „IMG Blueprint“. */
+/** Einstiegspunkt der Client-Mod „IMG Blueprint“: Stempeluhr mit automatischer Pause + gebaute Blöcke. */
 public final class ImgBlueprintClient implements ClientModInitializer {
 	public static final String MOD_ID = "img_blueprint";
 	public static final Logger LOG = LoggerFactory.getLogger("IMG Blueprint");
+	/** Ab dieser Strecke (Blöcke) zwischen zwei Ticks gilt der Spieler als aktiv (Laufen, Fliegen, Springen). */
+	private static final double MOVE_EPSILON = 0.05;
 
 	private static AuthManager auth;
 	private static BlockTracker tracker;
 	private static String version = "dev";
 	private static boolean loginHintShown;
-
-	public static AuthManager auth() {
-		return auth;
-	}
+	private static Vec3 lastPosition;
 
 	public static String version() {
 		return version;
@@ -65,29 +64,26 @@ public final class ImgBlueprintClient implements ClientModInitializer {
 		BlockTracker blocks = new BlockTracker(auth, timer,
 			configDir.resolve("img_blueprint").resolve("block-queue-" + config.environment().id() + ".json"));
 		tracker = blocks;
-		auth.onLogin(() -> {
-			timer.refresh();
-			blocks.refresh();
-		});
+		auth.onLogin(timer::onLogin);
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
-			ImgCommand.register(dispatcher, auth, timer, config, configDir));
+			ImgCommand.register(dispatcher, timer));
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+			lastPosition = null;
 			offerLoginOnOpsucht(client);
-			timer.onJoin();
 			timer.refresh().exceptionally(error -> null);
-			blocks.refresh();
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			timer.onDisconnect();
 			blocks.onDisconnect();
 		});
-		// Antwort von /plot info aus dem Chat filtern (nur solange die Mod selbst gefragt hat)
-		ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> overlay || blocks.plotInfo().allowMessage(message));
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> timer.onClientStopping());
-		ClientTickEvents.END_CLIENT_TICK.register(ScreenQueue::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			ScreenQueue.tick(client);
+			detectMovement(client, timer);
+		});
 
-		// Bau-Aktivität für die Stempeluhr: Blöcke setzen (Block in der Hand) und abbauen
+		// Aktivität: Blöcke setzen (Block in der Hand) und abbauen
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
 			if (level instanceof ClientLevel clientLevel && player.getItemInHand(hand).getItem() instanceof BlockItem) {
 				timer.onActivity();
@@ -95,16 +91,27 @@ public final class ImgBlueprintClient implements ClientModInitializer {
 			}
 			return InteractionResult.PASS;
 		});
-		ClientPlayerBlockBreakEvents.AFTER.register((level, player, pos, state) -> {
-			timer.onActivity();
-			blocks.onBreak(pos, state);
-		});
+		ClientPlayerBlockBreakEvents.AFTER.register((level, player, pos, state) -> timer.onActivity());
 
 		LOG.info("IMG Blueprint {} geladen · {} ({}) · {}", version, config.environment().id(), api.baseUrl(),
 			auth.isLoggedIn() ? "angemeldet" : "nicht angemeldet");
 	}
 
-	/** Auf opsucht.net einmal pro Sitzung {@code /img login} anbieten – nur wenn der Name im Team ist (§3.1). */
+	/** Bewegung (Laufen, Fliegen, Schwimmen) zählt als Aktivität – Stillstehen/AFK nicht. */
+	private static void detectMovement(Minecraft client, TimerManager timer) {
+		var player = client.player;
+		if (player == null) {
+			lastPosition = null;
+			return;
+		}
+		Vec3 now = player.position();
+		if (lastPosition != null && now.distanceToSqr(lastPosition) > MOVE_EPSILON * MOVE_EPSILON) {
+			timer.onActivity();
+		}
+		lastPosition = now;
+	}
+
+	/** Auf opsucht.net einmal pro Sitzung auf die Mod hinweisen – nur wenn der Name im Team ist (§3.1). */
 	private static void offerLoginOnOpsucht(Minecraft client) {
 		if (auth.isLoggedIn() || loginHintShown) {
 			return;
@@ -120,7 +127,7 @@ public final class ImgBlueprintClient implements ClientModInitializer {
 			.thenAccept(result -> {
 				if (result.has("member") && result.get("member").getAsBoolean()) {
 					Chat.info(Component.literal("IMG Blueprint ist noch nicht verbunden: ")
-						.append(Chat.suggest("/img login", "/img login")));
+						.append(Chat.suggest("/img timer start", "/img timer start")));
 				}
 			})
 			.exceptionally(error -> null); // reiner Hinweis – Fehler still ignorieren

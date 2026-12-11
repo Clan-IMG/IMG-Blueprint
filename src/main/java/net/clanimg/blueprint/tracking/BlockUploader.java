@@ -24,7 +24,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Lädt Block-Ereignisse gebündelt hoch (Prompt §4.2): alle 5 s, max. 500 pro Paket, jede {@code batchId}
+ * Lädt gebaute Blöcke gebündelt hoch ({@code POST /mod/blocks}): alle 5 s, max. 500 pro Paket, jede {@code batchId}
  * genau einmal (Wiederholung nach Abbruch ist sicher). Bei Verbindungsproblemen bleiben die Pakete in
  * einer begrenzten Warteschlange auf der Platte und werden später nachgereicht.
  */
@@ -33,10 +33,9 @@ final class BlockUploader {
 	private static final int MAX_EVENTS = 500;
 	private static final int MAX_QUEUED_BATCHES = 40;
 	/** Antworten, bei denen ein erneuter Versuch nichts ändert → Paket verwerfen. */
-	private static final Set<String> DROP_CODES = Set.of(
-		"no_plot", "wrong_area", "not_clocked_in", "ticket_forbidden", "too_large");
+	private static final Set<String> DROP_CODES = Set.of("ticket_forbidden", "too_large");
 
-	record Batch(String batchId, String orderId, String area, List<JsonObject> events) {
+	record Batch(String batchId, String orderId, List<JsonObject> events) {
 	}
 
 	private final AuthManager auth;
@@ -53,9 +52,13 @@ final class BlockUploader {
 		load();
 	}
 
-	synchronized void add(String orderId, String area, JsonObject event) {
-		buffer.computeIfAbsent(orderId + "\n" + area, k -> new ArrayList<>()).add(event);
-		if (buffer.get(orderId + "\n" + area).size() >= MAX_EVENTS) {
+	synchronized void add(String orderId, String item, long timestamp) {
+		JsonObject event = new JsonObject();
+		event.addProperty("item", item);
+		event.addProperty("ts", timestamp);
+		List<JsonObject> list = buffer.computeIfAbsent(orderId, k -> new ArrayList<>());
+		list.add(event);
+		if (list.size() >= MAX_EVENTS) {
 			seal();
 		}
 	}
@@ -65,20 +68,19 @@ final class BlockUploader {
 			+ outbox.stream().mapToInt(b -> b.events().size()).sum();
 	}
 
-	/** Puffer in Pakete umwandeln (je Ticket + Bereich, max. 500 Ereignisse). */
+	/** Puffer in Pakete umwandeln (je Ticket, max. 500 Blöcke). */
 	private void seal() {
 		for (Map.Entry<String, List<JsonObject>> e : buffer.entrySet()) {
-			String[] key = e.getKey().split("\n", 2);
 			List<JsonObject> events = e.getValue();
 			for (int from = 0; from < events.size(); from += MAX_EVENTS) {
-				outbox.addLast(new Batch(UUID.randomUUID().toString(), key[0], key[1],
+				outbox.addLast(new Batch(UUID.randomUUID().toString(), e.getKey(),
 					List.copyOf(events.subList(from, Math.min(events.size(), from + MAX_EVENTS)))));
 			}
 		}
 		buffer.clear();
 		while (outbox.size() > MAX_QUEUED_BATCHES) {
 			Batch dropped = outbox.pollFirst();
-			LOG.warn("Warteschlange voll – {} ältere Block-Ereignisse verworfen", dropped == null ? 0 : dropped.events().size());
+			LOG.warn("Warteschlange voll – {} ältere Blöcke verworfen", dropped == null ? 0 : dropped.events().size());
 		}
 		save();
 	}
@@ -99,7 +101,6 @@ final class BlockUploader {
 		JsonObject body = new JsonObject();
 		body.addProperty("batchId", next.batchId());
 		body.addProperty("orderId", next.orderId());
-		body.addProperty("area", next.area());
 		JsonArray events = new JsonArray();
 		next.events().forEach(events::add);
 		body.add("events", events);
@@ -114,11 +115,11 @@ final class BlockUploader {
 					}
 					if (api != null && DROP_CODES.contains(api.code()) && !api.getMessage().equals(lastDropMessage)) {
 						lastDropMessage = api.getMessage(); // jede Meldung nur einmal zeigen
-						Chat.error("Block-Tracking " + next.orderId() + ": " + api.getMessage());
+						Chat.error("Gebaute Blöcke " + next.orderId() + ": " + api.getMessage());
 					}
 				}
 				if (error == null && result.has("rejected") && result.get("rejected").getAsInt() > 0) {
-					LOG.info("{} Block-Ereignisse vom Server nicht angenommen: {}", result.get("rejected").getAsInt(),
+					LOG.info("{} Blöcke vom Server nicht angenommen: {}", result.get("rejected").getAsInt(),
 						result.get("reasons"));
 				}
 				if (error == null) {
@@ -151,7 +152,9 @@ final class BlockUploader {
 		try {
 			List<Batch> saved = gson.fromJson(Files.readString(file, StandardCharsets.UTF_8), new TypeToken<List<Batch>>() { }.getType());
 			if (saved != null) {
-				saved.stream().filter(b -> b != null && b.batchId() != null && b.events() != null).forEach(outbox::addLast);
+				saved.stream().filter(b -> b != null && b.batchId() != null && b.orderId() != null && b.events() != null)
+					.filter(b -> b.events().stream().allMatch(e -> e != null && e.has("item")))  // altes Format (0.3) verwerfen
+					.forEach(outbox::addLast);
 			}
 		} catch (IOException | JsonParseException e) {
 			LOG.warn("Block-Warteschlange unlesbar – wird verworfen");

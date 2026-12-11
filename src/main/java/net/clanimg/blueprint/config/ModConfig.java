@@ -16,7 +16,7 @@ import org.slf4j.LoggerFactory;
  * Normale (nicht geheime) Einstellungen in {@code config/img_blueprint/config.json}.
  * Die Tokens liegen getrennt davon – je Umgebung eine eigene Datei (siehe CredentialStore).
  *
- * <p>Umschalten ingame: {@code /img api production|develop}.
+ * <p>Umschalten: hier {@code "environment": "develop"} eintragen und das Spiel neu starten.
  */
 public final class ModConfig {
 	private static final Logger LOG = LoggerFactory.getLogger("IMG Blueprint");

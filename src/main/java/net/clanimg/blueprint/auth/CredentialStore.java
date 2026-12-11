@@ -44,7 +44,7 @@ public final class CredentialStore {
 			}
 			return Optional.of(creds);
 		} catch (IOException | JsonParseException e) {
-			LOG.warn("Anmeldedaten konnten nicht gelesen werden – bitte /img login");
+			LOG.warn("Anmeldedaten konnten nicht gelesen werden – bitte /img timer start");
 			return Optional.empty();
 		}
 	}
