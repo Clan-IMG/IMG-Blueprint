@@ -28,7 +28,7 @@ jobs:
         run: chmod +x ./gradlew
       - name: build
         # bei kurzer Drosselung einmal nach 30 s erneut versuchen
-        run: ./gradlew build || (sleep 30 && ./gradlew build --refresh-dependencies)
+        run: ./gradlew build || (sleep 30 && ./gradlew build)
       - name: capture build artifacts
         uses: actions/upload-artifact@v7
         with:
