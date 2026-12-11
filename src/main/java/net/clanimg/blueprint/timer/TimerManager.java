@@ -195,6 +195,11 @@ public final class TimerManager {
 	record Choices(List<String> tickets, String preselect) {
 	}
 
+	/** Zuletzt genutztes Ticket, falls noch zugewiesen, sonst das erste (List.copyOf verträgt kein contains(null)). */
+	static String preselect(List<String> tickets, String last) {
+		return last != null && tickets.contains(last) ? last : tickets.get(0);
+	}
+
 	CompletableFuture<Choices> loadChoices() {
 		return refresh().thenApply(ignored -> {
 			if (running) {
@@ -207,7 +212,7 @@ public final class TimerManager {
 				Chat.error("Du bist keinem offenen Ticket zugewiesen.");
 				return null;
 			}
-			return new Choices(tickets, tickets.contains(lastOrderId) ? lastOrderId : tickets.get(0));
+			return new Choices(tickets, preselect(tickets, lastOrderId));
 		}).exceptionally(error -> {
 			report(error);
 			return null;

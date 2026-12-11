@@ -330,7 +330,17 @@ public final class AuthManager {
 		if (api != null) {
 			return api.getMessage();
 		}
-		LOG.warn("IMG-API nicht erreichbar: {}", error.toString());
-		return "IMG-Server nicht erreichbar. Bitte später erneut versuchen.";
+		Throwable cause = error;
+		while ((cause instanceof CompletionException || cause instanceof java.util.concurrent.ExecutionException)
+			&& cause.getCause() != null) {
+			cause = cause.getCause();
+		}
+		if (cause instanceof java.io.IOException) { // Netz: Timeout, DNS, Verbindung abgelehnt …
+			LOG.warn("IMG-API nicht erreichbar: {}", cause.toString());
+			return "IMG-Server nicht erreichbar. Bitte später erneut versuchen.";
+		}
+		// Fehler in der Mod selbst – nicht als „Server nicht erreichbar“ tarnen
+		LOG.error("Fehler in IMG Blueprint", cause);
+		return "Fehler in der Mod (" + cause.getClass().getSimpleName() + "). Details in logs/latest.log.";
 	}
 }
