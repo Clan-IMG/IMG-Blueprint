@@ -14,4 +14,18 @@ class BankAccessTest {
 		assertFalse(BankAccess.hasOrgaRole(JsonParser.parseString("{\"roles\":{\"team\":true}}").getAsJsonObject()));
 		assertFalse(BankAccess.hasOrgaRole(JsonParser.parseString("{}").getAsJsonObject()));
 	}
+
+	@Test
+	void retriesUntilTheRoleIsConfirmed() {
+		// nach einem Fehlschlag beim Betreten: nach 30 s erneut fragen
+		assertFalse(BankAccess.shouldRetry(BankAccess.State.UNKNOWN, false, true, 29_999));
+		assertTrue(BankAccess.shouldRetry(BankAccess.State.UNKNOWN, false, true, 30_000));
+		// ohne Rolle: selten nachfragen, die Rolle kann inzwischen vergeben sein
+		assertFalse(BankAccess.shouldRetry(BankAccess.State.DENIED, false, true, 60_000));
+		assertTrue(BankAccess.shouldRetry(BankAccess.State.DENIED, false, true, 5 * 60_000));
+		// bestätigt, nicht angemeldet oder schon unterwegs: nichts tun
+		assertFalse(BankAccess.shouldRetry(BankAccess.State.ALLOWED, false, true, Long.MAX_VALUE));
+		assertFalse(BankAccess.shouldRetry(BankAccess.State.UNKNOWN, false, false, Long.MAX_VALUE));
+		assertFalse(BankAccess.shouldRetry(BankAccess.State.UNKNOWN, true, true, Long.MAX_VALUE));
+	}
 }

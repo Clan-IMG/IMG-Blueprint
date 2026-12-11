@@ -6,6 +6,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.tree.CommandNode;
 import java.lang.reflect.Field;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import net.clanimg.blueprint.auth.AuthManager;
 import net.clanimg.blueprint.timer.ScreenQueue;
 import net.clanimg.blueprint.util.Chat;
@@ -25,6 +26,9 @@ import org.slf4j.LoggerFactory;
  *   <li>Ohne Rolle wird {@code bank} aus den Befehlsvorschlägen entfernt (nur aus der Kopie, die der Chat
  *       für die Tab-Vervollständigung nutzt). Ausgeführt wird es trotzdem lokal – mit dem Hinweis, dass die
  *       Berechtigung fehlt. Der Befehl geht dabei nie an den Minecraft-Server.</li>
+ *   <li>Ohne bestätigtes „ja“ wird nachgefragt: bei jedem {@code /img bank}, nach einem Fehlschlag alle
+ *       30 s und ohne Rolle alle 5 min. So sperrt ein kurzer API-Ausfall beim Betreten des Servers
+ *       nicht die ganze Sitzung.</li>
  * </ul>
  */
 public final class BankAccess {
@@ -32,7 +36,14 @@ public final class BankAccess {
 
 	enum State { UNKNOWN, ALLOWED, DENIED }
 
+	/** Nach einem Fehlschlag (API nicht erreichbar) erneut fragen. */
+	static final long RETRY_UNKNOWN_MILLIS = 30_000;
+	/** Ohne Rolle gelegentlich nachfragen – die Rolle kann während des Spielens vergeben werden. */
+	static final long RETRY_DENIED_MILLIS = 5 * 60_000;
+
 	private static volatile State state = State.UNKNOWN;
+	private static volatile boolean checking;
+	private static volatile long lastCheckAt;
 	private static AuthManager auth;
 	/** Zuletzt bereinigter Vorschlags-Baum; ein neuer kommt bei jedem Befehls-Paket des Servers. */
 	private static CommandDispatcher<?> lastChecked;
@@ -55,7 +66,21 @@ public final class BankAccess {
 			set(State.DENIED);
 			return;
 		}
-		auth.authorized("GET", "/mod/me", null).exceptionally(error -> null); // Ergebnis kommt über onMe
+		check();
+	}
+
+	/** Rolle bei der API abfragen; das Ergebnis kommt über {@code onMe} an. */
+	private static CompletableFuture<JsonObject> check() {
+		checking = true;
+		lastCheckAt = System.currentTimeMillis();
+		return auth.authorized("GET", "/mod/me", null)
+			.whenComplete((me, error) -> {
+				checking = false;
+				if (error != null) {
+					LOG.warn("IMG Bank: Rolle konnte nicht geprüft werden ({}) – neuer Versuch in {} s",
+						error.getMessage(), RETRY_UNKNOWN_MILLIS / 1000);
+				}
+			});
 	}
 
 	/** {@code /img bank}: öffnen, Rolle erst prüfen oder ablehnen. */
@@ -68,11 +93,9 @@ public final class BankAccess {
 			ScreenQueue.open(new BankScreen());
 			return;
 		}
-		if (state == State.DENIED) {
-			deny();
-			return;
-		}
-		auth.authorized("GET", "/mod/me", null)
+		// Ohne gültiges „ja“ immer frisch fragen: ein altes „nein“ oder ein Fehlschlag beim Betreten
+		// des Servers darf nicht die ganze Sitzung sperren.
+		check()
 			.thenAccept(me -> Minecraft.getInstance().execute(() -> {
 				if (allowed()) {
 					ScreenQueue.open(new BankScreen());
@@ -95,7 +118,9 @@ public final class BankAccess {
 			set(State.DENIED);
 			return;
 		}
-		set(hasOrgaRole(me) ? State.ALLOWED : State.DENIED);
+		boolean orga = hasOrgaRole(me);
+		LOG.info("IMG Bank: Discord-Rolle Team-Orga laut API: {}", orga ? "ja" : "nein");
+		set(orga ? State.ALLOWED : State.DENIED);
 	}
 
 	static boolean hasOrgaRole(JsonObject me) {
@@ -121,6 +146,10 @@ public final class BankAccess {
 			lastChecked = null;
 			return;
 		}
+		if (shouldRetry(state, checking, auth != null && auth.isLoggedIn(),
+				System.currentTimeMillis() - lastCheckAt)) {
+			check().exceptionally(error -> null);
+		}
 		CommandDispatcher<?> dispatcher = connection.getCommands();
 		if (dispatcher != lastChecked) {
 			lastChecked = dispatcher;
@@ -128,6 +157,17 @@ public final class BankAccess {
 				hideBank(dispatcher);
 			}
 		}
+	}
+
+	static boolean shouldRetry(State state, boolean checking, boolean loggedIn, long sinceLastCheck) {
+		if (checking || !loggedIn) {
+			return false;
+		}
+		return switch (state) {
+			case ALLOWED -> false;
+			case UNKNOWN -> sinceLastCheck >= RETRY_UNKNOWN_MILLIS;
+			case DENIED -> sinceLastCheck >= RETRY_DENIED_MILLIS;
+		};
 	}
 
 	private static void syncSuggestions() {
