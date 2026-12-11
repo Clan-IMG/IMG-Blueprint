@@ -1,7 +1,7 @@
 {
 	"schemaVersion": 1,
 	"id": "img_blueprint",
-	"version": "0.5.1",
+	"version": "0.5.2",
 	"name": "IMG Blueprint",
 	"description": "Stempeluhr mit automatischer Pause, Zähler für gebaute Blöcke und Clan-IMG-Bank (Vorschau) – für das Team von Clan IMG auf opsucht.net.",
 	"authors": [

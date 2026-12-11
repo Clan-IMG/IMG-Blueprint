@@ -8,11 +8,12 @@ import org.junit.jupiter.api.Test;
 
 class BankAccessTest {
 	@Test
-	void onlyOrgaRoleOpensTheBank() {
-		assertTrue(BankAccess.hasOrgaRole(JsonParser.parseString("{\"roles\":{\"team\":true,\"orga\":true}}").getAsJsonObject()));
-		assertFalse(BankAccess.hasOrgaRole(JsonParser.parseString("{\"roles\":{\"team\":true,\"orga\":false}}").getAsJsonObject()));
-		assertFalse(BankAccess.hasOrgaRole(JsonParser.parseString("{\"roles\":{\"team\":true}}").getAsJsonObject()));
-		assertFalse(BankAccess.hasOrgaRole(JsonParser.parseString("{}").getAsJsonObject()));
+	void onlyClanLeaderRoleOpensTheBank() {
+		assertTrue(BankAccess.hasLeaderRole(JsonParser.parseString("{\"roles\":{\"team\":true,\"leader\":true,\"orga\":false}}").getAsJsonObject()));
+		// Team-Orga ist eine andere Rolle und reicht nicht
+		assertFalse(BankAccess.hasLeaderRole(JsonParser.parseString("{\"roles\":{\"team\":true,\"leader\":false,\"orga\":true}}").getAsJsonObject()));
+		assertFalse(BankAccess.hasLeaderRole(JsonParser.parseString("{\"roles\":{\"team\":true}}").getAsJsonObject()));
+		assertFalse(BankAccess.hasLeaderRole(JsonParser.parseString("{}").getAsJsonObject()));
 	}
 
 	@Test

@@ -69,7 +69,7 @@ public final class ImgBlueprintClient implements ClientModInitializer {
 		BankAccess.init(auth);
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
-			ImgCommand.register(dispatcher, timer));
+			ImgCommand.register(dispatcher, auth, timer));
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
 			lastPosition = null;
 			offerLoginOnOpsucht(client);

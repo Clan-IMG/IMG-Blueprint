@@ -2,10 +2,10 @@
 
 Client-Mod für das Team von **Clan IMG** auf `opsucht.net` (Minecraft **1.21.11**, Fabric).
 Sie verbindet dein Spiel mit deinem IMG-Konto: Stempeluhr für ein Ticket, die sich bei Inaktivität selbst pausiert,
-ein Zähler, wie viele Blöcke du für das Ticket gebaut hast, und – als Vorschau für die Team-Orga – die Clan-IMG-Bank.
+ein Zähler, wie viele Blöcke du für das Ticket gebaut hast, und – als Vorschau für die Clan-Leitung – die Clan-IMG-Bank.
 
-> Die Mod funktioniert nur mit einem **Team-Account** von clan-img.net. Befehle: `/img timer start|stop` und – nur mit der
-> Discord-Rolle Team-Orga – `/img bank`.
+> Die Mod funktioniert nur mit einem **Team-Account** von clan-img.net. Befehle: `/img login|logout`, `/img timer start|stop`
+> und – nur mit der Discord-Rolle Clan-Leader – `/img bank`. `/img` allein zeigt die Befehle.
 
 ## Installation
 
@@ -16,11 +16,13 @@ ein Zähler, wie viele Blöcke du für das Ticket gebaut hast, und – als Vorsc
 
 ## Anmelden
 
-1. Ingame `/img timer start` eingeben (beim ersten Mal startet das die Anmeldung).
+1. Ingame `/img login` eingeben (oder gleich `/img timer start` – beim ersten Mal startet das ebenfalls die Anmeldung).
 2. Die Mod öffnet `clan-img.net/link/minecraft` im Browser und zeigt einen Code im Chat (z. B. `K7Q-2MF`).
-3. Auf der Website prüfen, ob der Code übereinstimmt, und **Autorisieren** klicken – danach öffnet sich direkt die Ticket-Auswahl.
+3. Auf der Website prüfen, ob der Code übereinstimmt, und **Autorisieren** klicken. Kam die Anmeldung über `/img timer start`,
+   öffnet sich danach direkt die Ticket-Auswahl.
 
-Abmelden: clan-img.net → Profil → **Verknüpfungen** → *Minecraft (Mod)*.
+Abmelden: `/img logout` trennt dieses Gerät vom IMG-Konto. Alternativ clan-img.net → Profil → **Verknüpfungen** →
+*Minecraft (Mod)*.
 
 ## Stempeluhr
 
@@ -45,7 +47,7 @@ Accounts über Mojangs Session-Server (wie beim Betreten eines Servers).
 `/img bank` öffnet die **Clan IMG Bank**: eigenes Fenster im Pixel-Neon-Stil mit Gesamtvermögen, virtuellen Konten,
 Überweisung, Einzahlen, Abheben, Daueraufträgen, Zielbeständen und Einstellungen.
 
-- **Nur für die Discord-Rolle Team-Orga** (`1336789042922258627`). Die Mod liest die Rolle aus `/mod/me` (`roles.orga`).
+- **Nur für die Discord-Rolle Clan-Leader** (`1336789042922258627`). Die Mod liest die Rolle aus `/mod/me` (`roles.leader`, API-Variable `CLAN_LEADER_ROLE`).
   Ohne die Rolle taucht `bank` nicht in den Befehlsvorschlägen auf; wer es trotzdem eintippt, bekommt
   „Dafür hast du keine Berechtigung.“ Der Befehl wird nie an den Minecraft-Server geschickt.
 - **Nur Testdaten:** Alles läuft im Spiel selbst. Es wird nichts gebucht, nichts an die API oder den Server gesendet und

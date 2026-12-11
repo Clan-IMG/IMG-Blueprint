@@ -17,10 +17,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Wer {@code /img bank} benutzen darf: nur wer die Discord-Rolle Team-Orga (1336789042922258627) hat.
+ * Wer {@code /img bank} benutzen darf: nur wer die Discord-Rolle Clan-Leader (1336789042922258627) hat.
  *
  * <ul>
- *   <li>Die Rolle kommt aus {@code /mod/me} ({@code roles.orga}); die API prüft sie gegen die
+ *   <li>Die Rolle kommt aus {@code /mod/me} ({@code roles.leader}, API-Variable {@code CLAN_LEADER_ROLE});
+ *       Achtung: {@code roles.orga} ist eine andere Rolle (Team-Orga). Die API prüft sie gegen die
  *       synchronisierten Discord-Rollen. Hier wird nur die Anzeige gesteuert – Buchungen muss später
  *       ohnehin der Server prüfen.</li>
  *   <li>Ohne Rolle wird {@code bank} aus den Befehlsvorschlägen entfernt (nur aus der Kopie, die der Chat
@@ -118,17 +119,17 @@ public final class BankAccess {
 			set(State.DENIED);
 			return;
 		}
-		boolean orga = hasOrgaRole(me);
-		LOG.info("IMG Bank: Discord-Rolle Team-Orga laut API: {}", orga ? "ja" : "nein");
-		set(orga ? State.ALLOWED : State.DENIED);
+		boolean leader = hasLeaderRole(me);
+		LOG.info("IMG Bank: Discord-Rolle Clan-Leader laut API: {}", leader ? "ja" : "nein");
+		set(leader ? State.ALLOWED : State.DENIED);
 	}
 
-	static boolean hasOrgaRole(JsonObject me) {
+	static boolean hasLeaderRole(JsonObject me) {
 		if (!me.has("roles") || !me.get("roles").isJsonObject()) {
 			return false;
 		}
-		JsonElement orga = me.getAsJsonObject("roles").get("orga");
-		return orga != null && orga.isJsonPrimitive() && orga.getAsBoolean();
+		JsonElement leader = me.getAsJsonObject("roles").get("leader");
+		return leader != null && leader.isJsonPrimitive() && leader.getAsBoolean();
 	}
 
 	private static void set(State next) {
