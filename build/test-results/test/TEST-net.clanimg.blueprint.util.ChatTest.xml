@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="net.clanimg.blueprint.util.ChatTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-11T17:35:30.982Z" hostname="s1debian13" time="0.002">
+<testsuite name="net.clanimg.blueprint.util.ChatTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-11T17:40:04.859Z" hostname="s1debian13" time="0.002">
   <properties/>
-  <testcase name="gradientRunsFromPurpleToBlue()" classname="net.clanimg.blueprint.util.ChatTest" time="0.002"/>
+  <testcase name="gradientRunsFromPurpleToBlue()" classname="net.clanimg.blueprint.util.ChatTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

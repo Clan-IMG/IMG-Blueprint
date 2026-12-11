@@ -18,8 +18,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import net.clanimg.blueprint.auth.AuthManager;
 import net.clanimg.blueprint.util.Chat;
 import net.clanimg.blueprint.util.Servers;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -282,10 +280,7 @@ public final class TimerManager {
 			state = State.PAUSED;
 			// erst nach echter neuer Aktivität fortsetzen (nicht durch die letzte Bewegung vor der Pause)
 			resumeBlockedUntil = System.currentTimeMillis() + 2_000;
-			Chat.info(Component.literal("Stempeluhr pausiert – keine Aktivität. Läuft weiter, sobald du dich bewegst."));
-			Minecraft mc = Minecraft.getInstance();
-			mc.execute(() -> SystemToast.add(mc.getToastManager(), new SystemToast.SystemToastId(5000L),
-				Component.literal("Stempeluhr pausiert"), Component.literal("Keine Aktivität · " + orderId)));
+			Chat.info("Timer gestoppt – keine Aktivität.");
 		}).join();
 	}
 
@@ -296,7 +291,7 @@ public final class TimerManager {
 			return;
 		}
 		sendStart(ticket, current)
-			.thenAccept(json -> Chat.info(Component.literal("Stempeluhr läuft weiter · ").append(Chat.highlight(ticket)).append(".")))
+			.thenAccept(json -> Chat.info("Timer fortgesetzt."))
 			.exceptionally(error -> {
 				resumeBlockedUntil = System.currentTimeMillis() + RESUME_RETRY_MILLIS; // nicht bei jedem Schritt erneut
 				return report(error);
