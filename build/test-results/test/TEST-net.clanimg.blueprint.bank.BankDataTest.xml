@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="net.clanimg.blueprint.bank.BankDataTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:05:19.751Z" hostname="s1debian13" time="0.026">
+  <properties/>
+  <testcase name="turnoverCountsDepositsAndTopUpsOnly()" classname="net.clanimg.blueprint.bank.BankDataTest" time="0.004"/>
+  <testcase name="withdrawNeedsReasonBalanceAndLimit()" classname="net.clanimg.blueprint.bank.BankDataTest" time="0.004"/>
+  <testcase name="demoMatchesTemplateBalances()" classname="net.clanimg.blueprint.bank.BankDataTest" time="0.0"/>
+  <testcase name="formatsMoneyGerman()" classname="net.clanimg.blueprint.bank.BankDataTest" time="0.0"/>
+  <testcase name="reachedGoalPausesAutomaticFilling()" classname="net.clanimg.blueprint.bank.BankDataTest" time="0.0"/>
+  <testcase name="accountsAndOrdersAreValidated()" classname="net.clanimg.blueprint.bank.BankDataTest" time="0.012"/>
+  <testcase name="transferMovesOnlyBetweenAccounts()" classname="net.clanimg.blueprint.bank.BankDataTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

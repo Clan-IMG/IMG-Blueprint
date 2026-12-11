@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="net.clanimg.blueprint.timer.TimerManagerTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-11T20:12:44.583Z" hostname="s1debian13" time="0.008">
+<testsuite name="net.clanimg.blueprint.timer.TimerManagerTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:05:23.784Z" hostname="s1debian13" time="0.004">
   <properties/>
-  <testcase name="pausesAfterServerIdleLimit()" classname="net.clanimg.blueprint.timer.TimerManagerTest" time="0.004"/>
-  <testcase name="preselectWorksWithoutLastTicket()" classname="net.clanimg.blueprint.timer.TimerManagerTest" time="0.001"/>
-  <testcase name="formatsDurations()" classname="net.clanimg.blueprint.timer.TimerManagerTest" time="0.002"/>
+  <testcase name="pausesAfterServerIdleLimit()" classname="net.clanimg.blueprint.timer.TimerManagerTest" time="0.002"/>
+  <testcase name="preselectWorksWithoutLastTicket()" classname="net.clanimg.blueprint.timer.TimerManagerTest" time="0.0"/>
+  <testcase name="formatsDurations()" classname="net.clanimg.blueprint.timer.TimerManagerTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

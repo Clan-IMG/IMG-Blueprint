@@ -5,6 +5,7 @@ import java.util.Map;
 import net.clanimg.blueprint.api.ApiClient;
 import net.clanimg.blueprint.auth.AuthManager;
 import net.clanimg.blueprint.auth.CredentialStore;
+import net.clanimg.blueprint.bank.BankAccess;
 import net.clanimg.blueprint.command.ImgCommand;
 import net.clanimg.blueprint.config.ModConfig;
 import net.clanimg.blueprint.timer.ScreenQueue;
@@ -29,7 +30,7 @@ import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Einstiegspunkt der Client-Mod „IMG Blueprint“: Stempeluhr mit automatischer Pause + gebaute Blöcke. */
+/** Einstiegspunkt der Client-Mod „IMG Blueprint“: Stempeluhr mit automatischer Pause, gebaute Blöcke, Bank (Vorschau). */
 public final class ImgBlueprintClient implements ClientModInitializer {
 	public static final String MOD_ID = "img_blueprint";
 	public static final Logger LOG = LoggerFactory.getLogger("IMG Blueprint");
@@ -65,6 +66,7 @@ public final class ImgBlueprintClient implements ClientModInitializer {
 			configDir.resolve("img_blueprint").resolve("block-queue-" + config.environment().id() + ".json"));
 		tracker = blocks;
 		auth.onLogin(timer::onLogin);
+		BankAccess.init(auth);
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
 			ImgCommand.register(dispatcher, timer));
@@ -72,6 +74,7 @@ public final class ImgBlueprintClient implements ClientModInitializer {
 			lastPosition = null;
 			offerLoginOnOpsucht(client);
 			timer.refresh().exceptionally(error -> null);
+			BankAccess.refresh();
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			timer.onDisconnect();
@@ -80,6 +83,7 @@ public final class ImgBlueprintClient implements ClientModInitializer {
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> timer.onClientStopping());
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			ScreenQueue.tick(client);
+			BankAccess.tick(client);
 			detectMovement(client, timer);
 		});
 

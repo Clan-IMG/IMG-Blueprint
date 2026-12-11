@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="net.clanimg.blueprint.bank.BankPreviewTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:05:19.778Z" hostname="s1debian13" time="3.963">
+  <properties/>
+  <testcase name="rendersAllPages()" classname="net.clanimg.blueprint.bank.BankPreviewTest" time="3.961"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

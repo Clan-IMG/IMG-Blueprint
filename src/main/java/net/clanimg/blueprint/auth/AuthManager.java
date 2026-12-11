@@ -51,6 +51,9 @@ public final class AuthManager {
 	private volatile Credentials credentials;
 	private CompletableFuture<Credentials> refreshing;
 	private final java.util.List<Runnable> loginListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+	/** Bekommen jede erfolgreiche {@code /mod/me}-Antwort; {@code null} = abgemeldet. */
+	private final java.util.List<java.util.function.Consumer<JsonObject>> meListeners =
+		new java.util.concurrent.CopyOnWriteArrayList<>();
 
 	public AuthManager(ApiClient api, CredentialStore store) {
 		this.api = api;
@@ -97,6 +100,14 @@ public final class AuthManager {
 	/** Wird nach erfolgreichem der Anmeldung aufgerufen (z. B. Stempeluhr-Zustand laden). */
 	public void onLogin(Runnable listener) {
 		loginListeners.add(listener);
+	}
+
+	/**
+	 * Wird mit jeder erfolgreichen {@code /mod/me}-Antwort aufgerufen (Rollen, Tickets) und mit
+	 * {@code null}, sobald die Mod lokal abgemeldet wird.
+	 */
+	public void onMe(java.util.function.Consumer<JsonObject> listener) {
+		meListeners.add(listener);
 	}
 
 	// ── Geräte-Login ────────────────────────────────────────────────────────
@@ -238,6 +249,8 @@ public final class AuthManager {
 				if (api != null && api.isFatalAuth()) {
 					forgetLocally();
 					Chat.error(api.getMessage());
+				} else if (error == null && result != null && "GET".equals(method) && "/mod/me".equals(path)) {
+					meListeners.forEach(listener -> listener.accept(result));
 				}
 			});
 	}
@@ -296,6 +309,7 @@ public final class AuthManager {
 	private void forgetLocally() {
 		credentials = null;
 		store.clear();
+		meListeners.forEach(listener -> listener.accept(null));
 	}
 
 	// ── Hilfen ──────────────────────────────────────────────────────────────

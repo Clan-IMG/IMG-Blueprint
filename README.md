@@ -2,9 +2,10 @@
 
 Client-Mod für das Team von **Clan IMG** auf `opsucht.net` (Minecraft **1.21.11**, Fabric).
 Sie verbindet dein Spiel mit deinem IMG-Konto: Stempeluhr für ein Ticket, die sich bei Inaktivität selbst pausiert,
-und ein Zähler, wie viele Blöcke du für das Ticket gebaut hast.
+ein Zähler, wie viele Blöcke du für das Ticket gebaut hast, und – als Vorschau für die Team-Orga – die Clan-IMG-Bank.
 
-> Die Mod funktioniert nur mit einem **Team-Account** von clan-img.net. Es gibt genau einen Befehl: `/img timer start|stop`.
+> Die Mod funktioniert nur mit einem **Team-Account** von clan-img.net. Befehle: `/img timer start|stop` und – nur mit der
+> Discord-Rolle Team-Orga – `/img bank`.
 
 ## Installation
 
@@ -38,6 +39,21 @@ clan-img.net steht unter **Auftragsstatus** die Gesamtzahl; ein Klick zeigt die 
 
 Dein Minecraft-Passwort bzw. Microsoft-Token verlässt nie dein Spiel: Die Mod beweist den Besitz deines
 Accounts über Mojangs Session-Server (wie beim Betreten eines Servers).
+
+## Bank (Vorschau)
+
+`/img bank` öffnet die **Clan IMG Bank**: eigenes Fenster im Pixel-Neon-Stil mit Gesamtvermögen, virtuellen Konten,
+Überweisung, Einzahlen, Abheben, Daueraufträgen, Zielbeständen und Einstellungen.
+
+- **Nur für die Discord-Rolle Team-Orga** (`1336789042922258627`). Die Mod liest die Rolle aus `/mod/me` (`roles.orga`).
+  Ohne die Rolle taucht `bank` nicht in den Befehlsvorschlägen auf; wer es trotzdem eintippt, bekommt
+  „Dafür hast du keine Berechtigung.“ Der Befehl wird nie an den Minecraft-Server geschickt.
+- **Nur Testdaten:** Alles läuft im Spiel selbst. Es wird nichts gebucht, nichts an die API oder den Server gesendet und
+  es werden keine Items bewegt. Änderungen bleiben bis zum Neustart des Spiels.
+- **Scharf in jeder Auflösung:** Das Fenster wird auf einem festen Raster gezeichnet und in echte Bildschirmpixel umgerechnet
+  (Full HD: 2 px je Einheit, 4K: 4 px) – unabhängig von der GUI-Skalierung. Bedienung mit Maus, Mausrad, Tab, Enter und Esc.
+
+Vorschau ohne Spiel: `BANK_PREVIEW_DIR=/tmp/bank ./gradlew test --tests '*BankPreviewTest'` legt PNGs aller Seiten ab.
 
 ## Datenschutz
 
