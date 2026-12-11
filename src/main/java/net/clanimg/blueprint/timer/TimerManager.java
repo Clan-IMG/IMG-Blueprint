@@ -29,7 +29,7 @@ import net.minecraft.network.chat.Component;
  *   <li>{@code /img timer start}: Ticket wählen (nur eigene, zugewiesene), dann läuft die Uhr für dieses Ticket.</li>
  *   <li>Keine Aktivität (Bewegung, Blöcke setzen/abbauen) für 5 min → <b>Pause</b>: die Schicht wird ohne die
  *       Leerlaufzeit beendet. Sobald man wieder aktiv ist, beginnt automatisch eine neue Schicht für dasselbe Ticket.</li>
- *   <li>{@code /img timer stop}: Grund angeben, Uhr aus (keine automatische Fortsetzung mehr).</li>
+ *   <li>{@code /img timer stop}: sofort aus (Grund automatisch „Gebaut an AXXX (Mod)“), keine automatische Fortsetzung mehr.</li>
  *   <li>Server verlassen / Spiel schließen → aus. Heartbeat alle 60 s – bleibt er 5 min aus, schließt der Server selbst.</li>
  *   <li>Im Web gestartete Schichten werden angezeigt und können gestoppt, aber nie automatisch pausiert werden.</li>
  * </ul>
@@ -189,20 +189,31 @@ public final class TimerManager {
 			Chat.error("Die Stempeluhr läuft nur auf opsucht.net oder dem Clan-Server.");
 			return;
 		}
-		refresh().thenRun(() -> {
+		// Fenster sofort öffnen – die Tickets lädt es selbst (loadChoices)
+		ScreenQueue.open(new StartScreen(this));
+	}
+
+	/** Auswahl fürs Start-Fenster. {@code null} = Fenster schließen (schon eingestempelt, keine Tickets, Fehler – mit Chat-Hinweis). */
+	record Choices(List<String> tickets, String preselect) {
+	}
+
+	CompletableFuture<Choices> loadChoices() {
+		return refresh().thenApply(ignored -> {
 			if (running) {
 				Chat.info(Component.literal("Du bist schon eingestempelt – seit ").append(Chat.highlight(since()))
 					.append(orderId != null ? " · " + orderId : "").append(". ")
 					.append(Chat.suggest("/img timer stop", "/img timer stop")));
-				return;
+				return null;
 			}
 			if (tickets.isEmpty()) {
 				Chat.error("Du bist keinem offenen Ticket zugewiesen.");
-				return;
+				return null;
 			}
-			String preselect = tickets.contains(lastOrderId) ? lastOrderId : tickets.get(0);
-			ScreenQueue.open(new StartScreen(this, tickets, preselect));
-		}).exceptionally(this::report);
+			return new Choices(tickets, tickets.contains(lastOrderId) ? lastOrderId : tickets.get(0));
+		}).exceptionally(error -> {
+			report(error);
+			return null;
+		});
 	}
 
 	/** Aus dem Start-Fenster. */
@@ -295,7 +306,7 @@ public final class TimerManager {
 
 	// ── /img timer stop ─────────────────────────────────────────────────────
 
-	/** Läuft die Uhr: Fenster mit Grund. Ist sie pausiert: einfach aus. */
+	/** Sofort ausstempeln (ohne Fenster; Grund automatisch mit Ticket). Ist die Uhr pausiert: einfach aus. */
 	public void requestStop() {
 		if (!auth.isLoggedIn()) {
 			Chat.info("Du bist nicht eingestempelt.");
@@ -303,7 +314,7 @@ public final class TimerManager {
 		}
 		refresh().thenRun(() -> {
 			if (running) {
-				ScreenQueue.open(new StopScreen(this, orderId));
+				stop(orderId != null ? "Gebaut an " + orderId + " (Mod)" : "Ausgestempelt in der Mod");
 			} else if (state == State.PAUSED) {
 				state = State.OFF;
 				Chat.info(Component.literal("Stempeluhr aus (war pausiert)."));
@@ -313,8 +324,7 @@ public final class TimerManager {
 		}).exceptionally(this::report);
 	}
 
-	/** Aus dem Stopp-Fenster. */
-	void stop(String reason) {
+	private void stop(String reason) {
 		beforeStop.run();
 		JsonObject body = stopBody(reason);
 		state = State.OFF;

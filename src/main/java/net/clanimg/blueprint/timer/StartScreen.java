@@ -1,6 +1,7 @@
 package net.clanimg.blueprint.timer;
 
 import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -8,6 +9,7 @@ import net.minecraft.network.chat.Component;
 
 /**
  * Einstempeln: Ticket per Dropdown wählen (nur Tickets, denen man zugewiesen ist, Anzeige „AXXX“).
+ * Öffnet sofort bei {@code /img timer start}; bis die Tickets da sind, sind Dropdown und Knopf gesperrt.
  * Aufgeklappt zeigt die Liste so viele Tickets, wie auf den Bildschirm passen; mehr per ▲/▼ blättern.
  */
 public final class StartScreen extends Screen {
@@ -15,16 +17,37 @@ public final class StartScreen extends Screen {
 	private static final int ROW = 22;
 
 	private final TimerManager timer;
-	private final List<String> tickets;
+	private List<String> tickets = List.of();
 	private String selected;
+	private boolean loading = true;
+	private boolean requested;
 	private boolean open;
 	private int first;
 
-	StartScreen(TimerManager timer, List<String> tickets, String preselect) {
+	StartScreen(TimerManager timer) {
 		super(Component.literal("Einstempeln"));
 		this.timer = timer;
-		this.tickets = List.copyOf(tickets);
-		this.selected = preselect;
+	}
+
+	/** Tickets einmal laden; Ergebnis im Render-Thread übernehmen. */
+	private void load() {
+		if (requested) {
+			return;
+		}
+		requested = true;
+		timer.loadChoices().thenAccept(choices -> Minecraft.getInstance().execute(() -> {
+			if (minecraft == null || minecraft.screen != this) {
+				return; // inzwischen geschlossen
+			}
+			if (choices == null) {
+				onClose(); // Grund steht im Chat
+				return;
+			}
+			tickets = List.copyOf(choices.tickets());
+			selected = choices.preselect();
+			loading = false;
+			rebuildWidgets();
+		}));
 	}
 
 	private int top() {
@@ -33,16 +56,19 @@ public final class StartScreen extends Screen {
 
 	@Override
 	protected void init() {
+		load();
 		int x = (width - WIDTH) / 2;
 		int y = top();
-		addRenderableWidget(Button.builder(Component.literal(selected + (open ? "  ▴" : "  ▾")), b -> toggle())
-			.bounds(x, y, WIDTH, 20).build());
+		Component label = loading ? Component.literal("Tickets werden geladen …") : Component.literal(selected + (open ? "  ▴" : "  ▾"));
+		Button dropdown = addRenderableWidget(Button.builder(label, b -> toggle()).bounds(x, y, WIDTH, 20).build());
+		dropdown.active = !loading;
 		if (open) {
 			addOptions(x, y + ROW);
 			return;
 		}
-		addRenderableWidget(Button.builder(Component.literal("Einstempeln"), b -> submit())
+		Button confirm = addRenderableWidget(Button.builder(Component.literal("Einstempeln"), b -> submit())
 			.bounds(x, y + 32, WIDTH / 2 - 3, 20).build());
+		confirm.active = !loading;
 		addRenderableWidget(Button.builder(Component.literal("Abbrechen"), b -> onClose())
 			.bounds(x + WIDTH / 2 + 3, y + 32, WIDTH / 2 - 3, 20).build());
 	}
@@ -93,6 +119,9 @@ public final class StartScreen extends Screen {
 	}
 
 	private void submit() {
+		if (loading || selected == null) {
+			return;
+		}
 		timer.begin(selected);
 		onClose();
 	}

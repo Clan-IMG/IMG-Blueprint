@@ -23,11 +23,11 @@ Abmelden: clan-img.net → Profil → **Verknüpfungen** → *Minecraft (Mod)*.
 
 ## Stempeluhr
 
-- `/img timer start` – öffnet ein Fenster: im Dropdown das Ticket wählen (nur Tickets, denen du zugewiesen bist, z. B. `A042`),
+- `/img timer start` – öffnet sofort ein Fenster: im Dropdown das Ticket wählen (nur Tickets, denen du zugewiesen bist, z. B. `A042`),
   dann **Einstempeln**. Nur auf opsucht.net oder dem Clan-Server. Es ist dieselbe Schicht wie die Stempelkarte auf clan-img.net.
 - **Automatische Pause:** Bewegst du dich 5 Minuten nicht und setzt/baust keine Blöcke ab, pausiert die Uhr (die Leerlaufzeit
   wird nicht bezahlt). Sobald du dich wieder bewegst oder baust, läuft sie für dasselbe Ticket weiter.
-- `/img timer stop` – kurz angeben, woran du gearbeitet hast, und ausstempeln. Danach läuft nichts mehr automatisch weiter.
+- `/img timer stop` – stempelt sofort aus (ohne Fenster). Danach läuft nichts mehr automatisch weiter.
 - Beim Verlassen des Servers und beim Schließen des Spiels wird ausgestempelt. Bricht die Verbindung ab, beendet der Server
   die Schicht nach 5 Minuten ohne Lebenszeichen selbst.
 
@@ -54,8 +54,8 @@ Accounts über Mojangs Session-Server (wie beim Betreten eines Servers).
 - Website → Profil → **Verknüpfungen** → *Minecraft (Mod)*: einzelne Geräte abmelden oder ganz **entknüpfen**.
 - Beim Löschen deines IMG-Kontos werden alle Geräte, Tokens und Protokolleinträge der Mod mitgelöscht.
 
-**Stempeluhr:** Beginn und Ende jeder Schicht, Server (opsucht.net oder Clan-Server), das Ticket und dein Grund beim
-Ausstempeln – genau wie bei der Stempelkarte im Web. Ob du aktiv bist, prüft die Mod nur **lokal** (Zeitpunkt der letzten
+**Stempeluhr:** Beginn und Ende jeder Schicht, Server (opsucht.net oder Clan-Server) und das Ticket – wie bei der
+Stempelkarte im Web (als Grund steht automatisch „Gebaut an AXXX (Mod)“). Ob du aktiv bist, prüft die Mod nur **lokal** (Zeitpunkt der letzten
 Bewegung bzw. Block-Aktion); an den Server geht davon nur, wie viele Sekunden Leerlauf bei einer Pause abgezogen werden.
 
 **Gebaute Blöcke (nur bei laufender Stempeluhr):** je gesetztem Block nur das Item (z. B. `minecraft:oak_planks`), der Zeitpunkt

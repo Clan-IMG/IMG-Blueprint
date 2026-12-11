@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="net.clanimg.blueprint.timer.TimerManagerTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-11T17:33:38.192Z" hostname="s1debian13" time="0.006">
+<testsuite name="net.clanimg.blueprint.timer.TimerManagerTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-11T17:35:30.976Z" hostname="s1debian13" time="0.005">
   <properties/>
-  <testcase name="pausesAfterServerIdleLimit()" classname="net.clanimg.blueprint.timer.TimerManagerTest" time="0.004"/>
+  <testcase name="pausesAfterServerIdleLimit()" classname="net.clanimg.blueprint.timer.TimerManagerTest" time="0.003"/>
   <testcase name="formatsDurations()" classname="net.clanimg.blueprint.timer.TimerManagerTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
