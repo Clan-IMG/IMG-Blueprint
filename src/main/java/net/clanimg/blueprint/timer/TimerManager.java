@@ -231,8 +231,7 @@ public final class TimerManager {
 				if (json.has("changed") && !json.get("changed").getAsBoolean()) {
 					Chat.info(Component.literal("Du bist schon eingestempelt – seit ").append(Chat.highlight(since())).append("."));
 				} else {
-					Chat.info(Component.literal("Eingestempelt für ").append(Chat.highlight(ticket))
-						.append(" · pausiert automatisch, wenn du nichts tust."));
+					Chat.info(Component.literal("Eingestempelt für ").append(Chat.highlight(ticket)).append("."));
 				}
 			})
 			.exceptionally(this::report)
