@@ -1,9 +1,10 @@
 # IMG Blueprint
 
 Client-Mod für das Team von **Clan IMG** auf `opsucht.net` (Minecraft **1.21.11**, Fabric).
-Sie verbindet dein Spiel mit deinem IMG-Konto – Grundlage für Stempeluhr, Bau-Tracking, HUD und Ticket-Chat.
+Sie verbindet dein Spiel mit deinem IMG-Konto: Stempeluhr für ein Ticket, die sich bei Inaktivität selbst pausiert,
+und ein Zähler, wie viele Blöcke du für das Ticket gebaut hast.
 
-> Die Mod funktioniert nur mit einem **Team-Account** von clan-img.net. Ohne Anmeldung macht sie nichts außer `/img login` anzubieten.
+> Die Mod funktioniert nur mit einem **Team-Account** von clan-img.net. Es gibt genau einen Befehl: `/img timer start|stop`.
 
 ## Installation
 
@@ -14,22 +15,26 @@ Sie verbindet dein Spiel mit deinem IMG-Konto – Grundlage für Stempeluhr, Bau
 
 ## Anmelden
 
-1. Ingame `/img login` eingeben.
+1. Ingame `/img timer start` eingeben (beim ersten Mal startet das die Anmeldung).
 2. Die Mod öffnet `clan-img.net/link/minecraft` im Browser und zeigt einen Code im Chat (z. B. `K7Q-2MF`).
-3. Auf der Website prüfen, ob der Code übereinstimmt, und **Autorisieren** klicken.
+3. Auf der Website prüfen, ob der Code übereinstimmt, und **Autorisieren** klicken – danach öffnet sich direkt die Ticket-Auswahl.
 
-Weitere Befehle: `/img status`, `/img logout`, `/img api production|develop`.
+Abmelden: clan-img.net → Profil → **Verknüpfungen** → *Minecraft (Mod)*.
 
 ## Stempeluhr
 
-- `/img timer start` – einstempeln (nur auf opsucht.net oder dem Clan-Server). Es ist dieselbe Schicht wie die Stempelkarte auf clan-img.net.
-- `/img timer stop` – öffnet ein Fenster: kurz angeben, woran du gearbeitet hast, optional das Ticket wählen.
-- `/img timer auto` – Standard: stempelt auf opsucht.net automatisch ein, sobald du an deinem Auftragsplot baust, und stoppt nach
-  5 Minuten ohne Aktivität oder ohne Anwesenheit am Auftragsplot. `stop` schaltet bis zum nächsten Betreten des Servers aus.
-- `/img timer` – zeigt, seit wann du eingestempelt bist.
-- Automatisch gestoppt wird nach **5 Minuten ohne Bau-Aktivität** (Blöcke setzen/abbauen), beim Verlassen des Servers und beim
-  Schließen des Spiels. Die Leerlaufzeit davor wird nicht bezahlt. Bricht die Verbindung ab, beendet der Server die Schicht nach
-  5 Minuten ohne Lebenszeichen selbst.
+- `/img timer start` – öffnet ein Fenster: im Dropdown das Ticket wählen (nur Tickets, denen du zugewiesen bist, z. B. `A042`),
+  dann **Einstempeln**. Nur auf opsucht.net oder dem Clan-Server. Es ist dieselbe Schicht wie die Stempelkarte auf clan-img.net.
+- **Automatische Pause:** Bewegst du dich 5 Minuten nicht und setzt/baust keine Blöcke ab, pausiert die Uhr (die Leerlaufzeit
+  wird nicht bezahlt). Sobald du dich wieder bewegst oder baust, läuft sie für dasselbe Ticket weiter.
+- `/img timer stop` – kurz angeben, woran du gearbeitet hast, und ausstempeln. Danach läuft nichts mehr automatisch weiter.
+- Beim Verlassen des Servers und beim Schließen des Spiels wird ausgestempelt. Bricht die Verbindung ab, beendet der Server
+  die Schicht nach 5 Minuten ohne Lebenszeichen selbst.
+
+## Gebaute Blöcke
+
+Solange die Uhr für ein Ticket läuft, zählt die Mod jeden Block, den **du** setzt und den der Server bestätigt. Im Ticket auf
+clan-img.net steht unter **Auftragsstatus** die Gesamtzahl; ein Klick zeigt die Tabelle mit allen Blöcken.
 
 Dein Minecraft-Passwort bzw. Microsoft-Token verlässt nie dein Spiel: Die Mod beweist den Besitz deines
 Accounts über Mojangs Session-Server (wie beim Betreten eines Servers).
@@ -46,21 +51,17 @@ Accounts über Mojangs Session-Server (wie beim Betreten eines Servers).
 (auf Linux/macOS nur für deinen Benutzer lesbar). Gib die Datei nie weiter.
 
 **Löschen / Entknüpfen:**
-- `/img logout` meldet dieses Gerät ab.
 - Website → Profil → **Verknüpfungen** → *Minecraft (Mod)*: einzelne Geräte abmelden oder ganz **entknüpfen**.
 - Beim Löschen deines IMG-Kontos werden alle Geräte, Tokens und Protokolleinträge der Mod mitgelöscht.
 
-**Stempeluhr:** Beginn und Ende jeder Schicht, Server (opsucht.net oder Clan-Server), optional das Ticket und dein Grund beim
-Ausstempeln – genau wie bei der Stempelkarte im Web. Ob du baust, prüft die Mod nur **lokal** (Zeitpunkt der letzten Block-Aktion);
-an den Server geht davon nur, wie viele Sekunden Leerlauf beim automatischen Stopp abgezogen werden.
+**Stempeluhr:** Beginn und Ende jeder Schicht, Server (opsucht.net oder Clan-Server), das Ticket und dein Grund beim
+Ausstempeln – genau wie bei der Stempelkarte im Web. Ob du aktiv bist, prüft die Mod nur **lokal** (Zeitpunkt der letzten
+Bewegung bzw. Block-Aktion); an den Server geht davon nur, wie viele Sekunden Leerlauf bei einer Pause abgezogen werden.
 
-**Block-Tracking (nur opsucht.net, nur bei laufender Stempeluhr, nur auf dem Plot deines Tickets):** für jeden Block, den
-**du** setzt oder abbaust und den der Server bestätigt: Aktion, Block mit Zustand (z. B. `minecraft:oak_stairs[facing=north,…]`),
-Koordinaten, Welt, Zeitpunkt und Ticket. Daraus entstehen Fortschritt und 3D-Vorschau des Auftrags. Andere Spieler, Chat,
-Bewegungen und alles außerhalb des Auftragsplots werden **nicht** erfasst. Um den Plot zu erkennen, führt die Mod beim ersten
-Block auf einem unbekannten Plot einmal `/plot info` aus (höchstens alle 10 s); die Antwort wird aus deinem Chat gefiltert.
-Bricht die Verbindung ab, liegen die noch nicht gesendeten Ereignisse kurz in `config/img_blueprint/block-queue-*.json`.
-Beim Löschen deines IMG-Kontos bleiben die Bau-Daten am Ticket, aber ohne Bezug zu dir.
+**Gebaute Blöcke (nur bei laufender Stempeluhr):** je gesetztem Block nur das Item (z. B. `minecraft:oak_planks`), der Zeitpunkt
+und das Ticket. **Keine** Koordinaten, keine anderen Spieler, kein Chat. Bricht die Verbindung ab, liegen noch nicht gesendete
+Blöcke kurz in `config/img_blueprint/block-queue-*.json`. Beim Löschen deines IMG-Kontos bleiben die Zahlen am Ticket, aber ohne
+Bezug zu dir.
 
 ## Entwicklung
 
@@ -72,9 +73,8 @@ Gradle findet es über `gradle/gradle-daemon-jvm.properties` selbst – `JAVA_HO
 ./gradlew runClient    # Testclient
 ```
 
-Server wechseln ingame: `/img api production` (Standard, `api.clan-img.net`) oder `/img api develop` (Entwicklungs-API).
-Die Auswahl wird in `config/img_blueprint/config.json` gespeichert (`/img api` zeigt den genauen Pfad); jede Umgebung hat ihre
-eigene Anmeldung (`credentials.json` bzw. `credentials-develop.json`). Ändert sich der Dev-Server, dort `developApiBaseUrl` anpassen.
+Server wechseln: in `config/img_blueprint/config.json` `"environment": "production"` (Standard, `api.clan-img.net`) oder
+`"develop"` (Entwicklungs-API) eintragen und das Spiel neu starten; jede Umgebung hat ihre eigene Anmeldung (`credentials.json` bzw. `credentials-develop.json`). Ändert sich der Dev-Server, dort `developApiBaseUrl` anpassen.
 Für eine lokale API gilt beim Start das JVM-Argument `-Dimg_blueprint.api=http://localhost:8000` vorrangig (HTTP nur für `localhost`).
 
 ## Lizenz

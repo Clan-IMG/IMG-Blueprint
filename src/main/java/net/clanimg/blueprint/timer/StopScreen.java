@@ -1,7 +1,5 @@
 package net.clanimg.blueprint.timer;
 
-import java.util.ArrayList;
-import java.util.List;
 import net.clanimg.blueprint.util.Chat;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -10,29 +8,21 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
-/** Ausstempeln in der Mod: Grund (Pflicht) + Ticket (optional, vorausgewählt: aktuelles Ticket) – Prompt §5. */
+/** Ausstempeln in der Mod: Grund (Pflicht, wie im Web). Das Ticket steht seit dem Einstempeln fest – Prompt §5. */
 public final class StopScreen extends Screen {
 	private static final int WIDTH = 260;
 	private static final int KEY_ENTER = 257;
 	private static final int KEY_KP_ENTER = 335;
 
 	private final TimerManager timer;
-	private final List<String> options = new ArrayList<>(); // null = kein Ticket
-	private int ticketIndex;
 	private String draftReason = "";
 
 	private EditBox reason;
 	private Button confirm;
 
-	StopScreen(TimerManager timer, List<String> tickets, String currentTicket) {
-		super(Component.literal("Ausstempeln"));
+	StopScreen(TimerManager timer, String ticket) {
+		super(Component.literal(ticket == null ? "Ausstempeln" : "Ausstempeln · " + ticket));
 		this.timer = timer;
-		options.add(null);
-		options.addAll(tickets);
-		if (currentTicket != null && !options.contains(currentTicket)) {
-			options.add(currentTicket);
-		}
-		ticketIndex = Math.max(0, options.indexOf(currentTicket));
 	}
 
 	@Override
@@ -50,23 +40,13 @@ public final class StopScreen extends Screen {
 		});
 		addRenderableWidget(reason);
 
-		addRenderableWidget(Button.builder(ticketLabel(), b -> {
-			ticketIndex = (ticketIndex + 1) % options.size();
-			b.setMessage(ticketLabel());
-		}).bounds(x, y + 26, WIDTH, 20).build());
-
 		confirm = addRenderableWidget(Button.builder(Component.literal("Ausstempeln"), b -> submit())
-			.bounds(x, y + 56, WIDTH / 2 - 3, 20).build());
+			.bounds(x, y + 30, WIDTH / 2 - 3, 20).build());
 		addRenderableWidget(Button.builder(Component.literal("Abbrechen"), b -> onClose())
-			.bounds(x + WIDTH / 2 + 3, y + 56, WIDTH / 2 - 3, 20).build());
+			.bounds(x + WIDTH / 2 + 3, y + 30, WIDTH / 2 - 3, 20).build());
 
 		updateConfirm();
 		setInitialFocus(reason);
-	}
-
-	private Component ticketLabel() {
-		String ticket = options.get(ticketIndex);
-		return Component.literal("Ticket: ").append(ticket == null ? "keins" : ticket);
 	}
 
 	private boolean valid() {
@@ -83,7 +63,7 @@ public final class StopScreen extends Screen {
 		if (!valid()) {
 			return;
 		}
-		timer.stop(reason.getValue().trim(), options.get(ticketIndex));
+		timer.stop(reason.getValue().trim());
 		onClose();
 	}
 
