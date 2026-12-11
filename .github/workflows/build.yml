@@ -20,10 +20,15 @@ jobs:
         with:
           java-version: '25'
           distribution: 'microsoft'
+      # Abhängigkeiten zwischenspeichern: sonst lädt jeder Lauf alles neu von Maven Central,
+      # und das antwortet bei vielen Abrufen mit „429 Too Many Requests“ (Build schlägt fehl)
+      - name: setup gradle
+        uses: gradle/actions/setup-gradle@v6
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
       - name: build
-        run: ./gradlew build
+        # bei kurzer Drosselung einmal nach 30 s erneut versuchen
+        run: ./gradlew build || (sleep 30 && ./gradlew build --refresh-dependencies)
       - name: capture build artifacts
         uses: actions/upload-artifact@v7
         with:
